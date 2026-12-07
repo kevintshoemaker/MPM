@@ -94,13 +94,13 @@
   tests).
 * Documentation was revised throughout.
 
-# mpmR 0.2.0
+# MPM 0.2.0
 
 * Reimagined `do_unroll()` to allow survival ramp to start at the previous 
   stage's survival rate OR at a user-specified minimum value.
 * Added `ramp_fun()` as an exported function with full documentation.
 
-# mpmR 0.1.0
+# MPM 0.1.0
 
 * Initial implementation of `do_unroll()` with ramp using maximum entropy 
   distribution, monotonically increasing or decreasing between fixed 
