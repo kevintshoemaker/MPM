@@ -113,6 +113,25 @@ Relevant to the paper:
   `library(Rsolnp)` line in `02_analysis.R` is no longer needed for MPM.
 - `do_unroll()` was rewritten internally and is about three times faster.
 
+Added after `cb317d1`, and possibly useful for the revision:
+
+- `gen_time_mpm(mat)`: generation time of a `do_unroll()` matrix, as the mean
+  age of mothers at the stable age distribution (default) or for a cohort
+  (`type = "cohort"`). For the reference inputs with maximum age 120 these
+  are 88.4 and 45.7 years. With no maximum age and lambda below 1 the stable
+  value is very large (731 years for the reference inputs), because lambda is
+  only just above adult survival; use the cohort value or a maximum age.
+- `sens_mpm(fys, js, as, f, t)`: sensitivity and elasticity of lambda to
+  first-year, juvenile and adult survival, fecundity and age at maturity. For
+  the reference inputs with maximum age 120 the elasticities are 0.011
+  (first-year survival and fecundity), 0.192 (juvenile survival) and 0.796
+  (adult survival).
+- `stable_age_mpm()`, `repro_value_mpm()`, `life_expect_mpm()`, and `mpm()`,
+  which builds a model in one call and prints these summaries.
+- Fecundity can change with age (`fec` as a data frame with `age` and `fec`).
+
+None of these changes any existing result.
+
 Not used by the paper, listed so nothing is a surprise:
 
 - `do_aas()` now solves for lambda exactly. Its matrices differ from the old

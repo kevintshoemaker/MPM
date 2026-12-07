@@ -2,6 +2,11 @@
 
 ## New features
 
+* New `mpm()` builds a model in one call from plain numbers and returns the 
+  matrix with its inputs attached; printing it shows lambda, R0, generation 
+  time and life expectancy, and `summary()` returns them. `sens_mpm()` accepts 
+  the result directly.
+
 * New `lambda_mpm()` returns lambda for a `do_unroll()` matrix by solving the 
   Euler-Lotka equation directly, without an eigen-decomposition (about 50 
   times faster than `popbio::lambda()` on a 120 x 120 matrix).

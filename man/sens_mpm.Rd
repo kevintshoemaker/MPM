@@ -7,8 +7,9 @@
 sens_mpm(fys, js, as, f, t, h = 1e-05)
 }
 \arguments{
-\item{fys}{Numeric scalar. First-year survival (birth to age 1). In a
-pre-breeding census model this is folded into the fertility term.}
+\item{fys}{Numeric scalar. First-year survival (birth to age 1).
+Alternatively a model returned by \code{\link[=mpm]{mpm()}}, in which case the next four
+arguments are not needed.}
 
 \item{js}{Data frame of annual juvenile survival rates, one row per
 juvenile stage. Either one column (\code{mean}) for constant survival, or two

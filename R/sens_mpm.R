@@ -57,6 +57,9 @@ shift_dur <- function(t,s,by){
 #' only their product enters the model.
 #'
 #' @inheritParams init_input_check
+#' @param fys Numeric scalar. First-year survival (birth to age 1).
+#'   Alternatively a model returned by [mpm()], in which case the next four
+#'   arguments are not needed.
 #' @param h Numeric scalar. Relative step for the differences.
 #'
 #' @return A data frame with one row per input and columns `parameter`
@@ -72,6 +75,11 @@ shift_dur <- function(t,s,by){
 #'
 #' @export
 sens_mpm <- function(fys,js,as,f,t,h=1e-5){
+  if(inherits(fys,"mpm")){
+    if(!identical(attr(fys,"method"),"unroll")) stop("sens_mpm() needs a model built with the unroll method")
+    sc = attr(fys,"scen")
+    return(sens_mpm(sc$fysurv,sc$jsurv,sc$asurv,sc$fec,sc$dur,h=h))
+  }
   lam = function(fys,js,as,f,t) lambda_mpm(do_unroll(fys,js,as,f,t))
   l0 = lam(fys,js,as,f,t)
   quiet = function(...) suppressWarnings(lam(...))

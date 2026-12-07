@@ -1,0 +1,42 @@
+test_that("mpm() returns the do_unroll() matrix with its inputs attached", {
+  sc = gen_scen(0.45, 0.75, 0.96, 1.5, 9, FALSE)
+  m = mpm(0.45, 0.75, 0.96, 1.5, 9)
+  plain = do_unroll(sc$fysurv, sc$jsurv, sc$asurv, sc$fec, sc$dur)
+  expect_s3_class(m, "mpm")
+  expect_true(is.matrix(m))
+  expect_equal(unclass(m), plain, ignore_attr=TRUE)
+  expect_identical(m[,], plain)
+  expect_equal(attr(m,"scen"), sc)
+  expect_equal(unclass(mpm(sc)), unclass(m))
+  expect_equal(lambda_mpm(m), lambda_mpm(plain))
+  expect_equal(max(Re(eigen(m)$values)), lambda_mpm(plain))
+})
+
+test_that("summary and print report the headline numbers", {
+  m = mpm(0.45, 0.75, 0.96, 1.5, 9)
+  s = summary(m)
+  expect_named(s, c("lambda","R0","gen_time","gen_time_cohort","life_expect"))
+  expect_equal(s[["lambda"]], 1.00741988, tolerance=1e-8)
+  expect_equal(s[["R0"]], r0_mpm(m))
+  expect_output(print(m), "10 age classes")
+  expect_output(print(m), "lifetime replacement")
+})
+
+test_that("mpm() passes ramps and methods through", {
+  sc = gen_scen(0.45, 0.75, 0.96, 1.5, 9, TRUE)
+  expect_equal(unclass(mpm(0.45, 0.75, 0.96, 1.5, 9, ramp=TRUE)), do_unroll(sc$fysurv, sc$jsurv, sc$asurv, sc$fec, sc$dur), ignore_attr=TRUE)
+  a = mpm(0.45, 0.75, 0.96, 1.5, 9, method="aas")
+  expect_equal(dim(a), c(2,2))
+  expect_named(summary(a), "lambda")
+  expect_equal(summary(a)[["lambda"]], 1.00741988, tolerance=1e-8)
+  expect_output(print(a), "2 stage classes")
+  expect_warning(mpm(0.45, 0.75, 0.96, 1.5, 9, method="fas"), "incorrect")
+  expect_error(mpm(list(a=1)), "gen_scen")
+})
+
+test_that("sens_mpm() accepts a model", {
+  sc = gen_scen(0.45, 0.75, 0.96, 1.5, 9, FALSE)
+  m = mpm(sc)
+  expect_equal(sens_mpm(m), sens_mpm(sc$fysurv, sc$jsurv, sc$asurv, sc$fec, sc$dur))
+  expect_error(sens_mpm(mpm(sc, method="aas")), "unroll")
+})

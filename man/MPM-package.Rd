@@ -14,19 +14,23 @@ duration, when stages are defined in terms of age:
 \itemize{
 \item \strong{Unroll} (\code{\link[=do_unroll]{do_unroll()}}): converts age-based stages into a full
 age-based Leslie matrix, supporting variable stage durations,
-within-stage survival ramps, and adult senescence with a maximum age.
-This is the recommended method.
+within-stage survival ramps, fecundity that changes with age, and adult
+senescence with a maximum age. This is the recommended method.
 \item \strong{AAS} (Asymptotic Age-within-Stage; \code{\link[=do_aas]{do_aas()}}): the stage-based method
 described by Kendall et al. (2019), with lambda solved exactly.
 \item \strong{FAS} (Flat Age-within-Stage; \code{\link[=do_fas]{do_fas()}}): simple but biased method,
 included for legacy comparisons.
 }
 
-For matrices from \code{\link[=do_unroll]{do_unroll()}}, \code{\link[=lambda_mpm]{lambda_mpm()}} returns the population
-growth rate and \code{\link[=r0_mpm]{r0_mpm()}} the lifetime replacement rate (R0), both without
-an eigen-decomposition. \code{\link[=gen_scen]{gen_scen()}} packages the inputs, \code{\link[=ramp_fun]{ramp_fun()}}
-builds survival ramps, and \code{\link[=vari_dur]{vari_dur()}} builds the distribution of a
-variable stage duration.
+\code{\link[=mpm]{mpm()}} builds a model in one call and prints its summary. For matrices
+from \code{\link[=do_unroll]{do_unroll()}}, \code{\link[=lambda_mpm]{lambda_mpm()}} returns the population growth rate,
+\code{\link[=r0_mpm]{r0_mpm()}} the lifetime replacement rate (R0), \code{\link[=gen_time_mpm]{gen_time_mpm()}} the
+generation time, \code{\link[=stable_age_mpm]{stable_age_mpm()}} the stable age distribution,
+\code{\link[=repro_value_mpm]{repro_value_mpm()}} the reproductive values and \code{\link[=life_expect_mpm]{life_expect_mpm()}} the
+life expectancy, all without an eigen-decomposition. \code{\link[=sens_mpm]{sens_mpm()}} gives
+the sensitivity and elasticity of lambda to each input. \code{\link[=gen_scen]{gen_scen()}}
+packages the inputs, \code{\link[=ramp_fun]{ramp_fun()}} builds survival ramps, and \code{\link[=vari_dur]{vari_dur()}}
+builds the distribution of a variable stage duration.
 
 All methods assume a \strong{pre-breeding census} model.
 }
