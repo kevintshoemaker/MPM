@@ -16,6 +16,15 @@
   since both methods ignore them.
 * `do_unroll()` no longer errors when there is more than one juvenile stage 
   (R >= 4.2).
+* `do_unroll()`: with three or more juvenile stages, the survival ramp of the 
+  third and later stages was placed at the ages of stage 2, leaving those 
+  stages at a constant survival. Each ramp now starts at the first age of its 
+  own stage. Results with one or two juvenile stages are unchanged.
+* `do_unroll()` no longer errors for a single one-year juvenile stage.
+* `vari_dur()` now returns a single duration with probability 1 when the 
+  minimum and maximum are equal. Previously `do_unroll()` returned a matrix 
+  in which no individual matured when the first juvenile stage had a fixed 
+  duration and another stage was variable or non-integer.
 
 # mpmR 0.2.0
 

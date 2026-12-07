@@ -82,6 +82,8 @@ vari_dur <- function(meand, mind, maxd){
       prob=s$pars
       # cprob=pmax(0,pmin(1,c(s$pars[1], s$pars[2:length(dur)] / (1-cumsum(s$pars))[1:(length(dur)-1)]) ))
     )
+  }else if(length(dur)==1){   # fixed duration
+    ret = data.frame(dur=dur,prob=1)
   }else{   # if only two stages
     ret = data.frame(
       dur=dur,

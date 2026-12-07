@@ -96,7 +96,7 @@ do_unroll <- function(fys,js,as,f,t){
     if(ncol(js)>1){  # if survival ramp
       ss = c(fys,js$mean,as$mean)   # put together all the survival rates for all stages
       names(ss) = stnames
-      startage = ifelse(s==1,1,cumsum(t$dur[1:s])+1)
+      startage = sum(t$dur[seq_len(s-1)])+1
       theseages = startage:(startage+t$dur[s]-1)
       thisramp = ramp_fun(
         js$mean[s],
@@ -159,8 +159,7 @@ do_unroll <- function(fys,js,as,f,t){
   agedf$surv = rowSums( agedf[,survnames]*agedf[,stnames] )   # survival by age
   agedf$f = agedf[,adstage] * f * fys
 
-  m1 <- diag(agedf$surv[agedf$age%in%c(1:(na-1))])
-  m0[2:na,1:(na-1)] = m1
+  m0[cbind(2:na,1:(na-1))] = agedf$surv[agedf$age%in%c(1:(na-1))]
   m0[1,] = agedf$f[-1]
   m0
 }

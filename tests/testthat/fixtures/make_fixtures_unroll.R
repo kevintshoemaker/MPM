@@ -33,3 +33,6 @@ res = lapply(scens, function(sc){
   list(mat=m, lam=lam_or_na(m), warn=w)
 })
 saveRDS(list(scens=scens, res=res), "tests/testthat/fixtures/unroll_extra.rds")
+
+# unroll_extra_fixed.rds: the same call for ramp3, ramp3na, ramp4, var3ramp, mixed2, minmax2 and dur1,
+# rerun after the bug fixes (ramp start age, min = max duration, one-year juvenile stage)
