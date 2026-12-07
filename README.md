@@ -60,8 +60,30 @@ mat2 <- do_unroll(scen2$fysurv, scen2$jsurv, scen2$asurv, scen2$fec, scen2$dur)
 lambda_mpm(mat2)
 ```
 
-All matrices assume a pre-breeding census: the youngest class is age 1, and 
-first-year survival is part of the fertility term.
+## Inputs
+
+| `gen_scen()` argument | Meaning |
+|---|---|
+| `fysurv` | first-year survival (birth to age 1) |
+| `jsurv` | annual juvenile survival, one value per juvenile stage; or a data frame with `mean` and `min` for a survival ramp |
+| `asurv` | annual adult survival; or a data frame with `mean`, `old_age` and `max_age` for senescence and a maximum age |
+| `fec` | female offspring per adult female per year, before first-year survival |
+| `dur` | duration of each juvenile stage in years; or a data frame with `dur` (mean), `min` and `max` for variable durations |
+| `ramp` | when `jsurv` is a plain vector, whether survival ramps up within each stage |
+
+Age at first reproduction is `sum(dur) + 1`.
+
+## Assumptions and limitations
+
+- **Pre-breeding census.** The youngest class is age 1. First-year survival is 
+  applied to fecundity, so the fertility entries of every matrix are 
+  `fec * fysurv`. Supply `fec` without first-year survival.
+- **One reproductive stage.** Only the final (adult) stage reproduces, and 
+  fecundity does not change with adult age.
+- **Females only**, with annual time steps.
+
+A post-breeding census option and more than one reproductive stage are not 
+implemented.
 
 ## Methods
 
