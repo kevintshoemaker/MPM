@@ -2,9 +2,10 @@
 #'
 #' Converts life-history parameters into a full age-based (Leslie-type)
 #' matrix by "unrolling" each juvenile stage into its constituent annual age
-#' classes. Supports fixed or variable stage durations and optional
-#' within-stage survival ramps. This is generally the recommended method for
-#' modeling any age-structured population.
+#' classes. Supports fixed or variable stage durations, optional
+#' within-stage survival ramps, and adult senescence with a maximum age. This
+#' is generally the recommended method for modeling any age-structured
+#' population.
 #'
 #' @inheritParams init_input_check
 #'
@@ -15,31 +16,47 @@
 #' matrix dimension equals `sum(stage durations) + 1` (the `+1` is for the
 #' adult stage), or `max_age` when `as` specifies senescence.
 #'
-#' **Variable stage durations.** When `t` has three columns (`dur`, `min`,
-#' `max`), the probability distribution of ages at stage transition is
-#' computed via maximum-entropy optimization ([vari_dur()]) and convolved
-#' across stages.
+#' **Stage durations.** Each juvenile stage has a probability distribution of
+#' durations, and these are convolved across stages to give the fraction of
+#' each age class in each stage. A fixed integer duration is a single value.
+#' A fixed non-integer duration is split between the two neighbouring
+#' integers so that the mean is matched. When `t` has three columns (`dur`,
+#' `min`, `max`), the distribution is the maximum-entropy distribution
+#' returned by [vari_dur()]. With variable durations the matrix dimension is
+#' `sum(maximum durations) + 1`.
 #'
 #' **Survival ramp.** When `js` has a `min` column, annual survival within
 #' each stage follows a monotonically increasing or decreasing curve
-#' (computed by [ramp_fun()]) that starts at the specified minimum (or the
-#' previous stage's maximum if `min = NA`) and ends at the minimum survival
-#' of the subsequent stage, while matching the specified mean.
+#' (computed by [ramp_fun()]) that matches the specified mean. It starts at
+#' the specified minimum, or, if `min = NA`, from the mean survival of the
+#' previous stage (first-year survival for the first stage), and heads toward
+#' the mean survival of the next stage. With variable durations the ramp
+#' spans the mean duration of the stage.
+#'
+#' **Senescence.** When `as` has columns `old_age` and `max_age`, adults are
+#' unrolled by age, survival declines linearly from `mean` at `old_age` to 0
+#' at `max_age`, and no individual survives beyond `max_age`. Setting
+#' `old_age` equal to `max_age` gives constant adult survival with a hard
+#' maximum age.
 #'
 #' @return A square numeric age-based matrix of dimension
-#'   `(total ages) x (total ages)`. The dominant eigenvalue equals lambda.
+#'   `(total ages) x (total ages)`. The dominant eigenvalue equals lambda;
+#'   [lambda_mpm()] and [r0_mpm()] return lambda and lifetime replacement (R0)
+#'   from this matrix without an eigen-decomposition.
 #' @references
 #' Kendall, B.E., Fujiwara, M., Diaz-Lopez, J., Schneider, S., Voigt, J. and Wiesner, S., 2019.
 #' Persistent problems in the construction of matrix population models.
 #' *Ecological modelling*, 406, pp.33-43.
-#' @seealso [do_aas()], [do_fas()], [ramp_fun()], [vari_dur()]
+#' @seealso [lambda_mpm()], [r0_mpm()], [do_aas()], [do_fas()], [ramp_fun()],
+#'   [vari_dur()]
 #'
 #' @examples
 #' # Fixed duration, no ramp
 #' scen <- gen_scen(fysurv=0.45, jsurv=0.75, asurv=0.96,
 #'                  fec=1.5, dur=9, ramp=FALSE)
 #' mat <- do_unroll(scen$fysurv, scen$jsurv, scen$asurv, scen$fec, scen$dur)
-#' popbio::lambda(mat)
+#' lambda_mpm(mat)
+#' r0_mpm(mat)
 #'
 #' # Variable stage duration with survival ramp
 #' scen7 <- gen_scen(
@@ -52,7 +69,7 @@
 #' )
 #' mat7 <- do_unroll(scen7$fysurv, scen7$jsurv, scen7$asurv,
 #'                   scen7$fec, scen7$dur)
-#' popbio::lambda(mat7)
+#' lambda_mpm(mat7)
 #'
 #' @export
 do_unroll <- function(fys,js,as,f,t){

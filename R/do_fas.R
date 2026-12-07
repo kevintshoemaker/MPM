@@ -1,6 +1,6 @@
 #' Construct a stage-based MPM using the "Flat Age-Within-Stage" (FAS) method (not recommended)
 #'
-#' Implements the "Fixed Age at Stage" (FAS) approximation, in which exactly
+#' Implements the "Flat Age-Within-Stage" (FAS) approximation, in which exactly
 #' `1/t` of each stage is assumed to transition each year regardless of
 #' lambda. This method is known to be incorrect in most cases and is included
 #' for comparison purposes only.

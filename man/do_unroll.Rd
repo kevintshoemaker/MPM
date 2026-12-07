@@ -25,18 +25,23 @@ adult female per year. Does \strong{not} include first-year survival adjustment
 
 \item{t}{Data frame of stage durations, one row per juvenile stage. Either
 one column (\code{dur}) for fixed duration, or three columns (\code{dur}, \code{min},
-\code{max}) for variable durations.}
+\code{max}) for variable durations, where \code{dur} is the mean. A fixed
+non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the two
+neighbouring integer durations.}
 }
 \value{
 A square numeric age-based matrix of dimension
-\verb{(total ages) x (total ages)}. The dominant eigenvalue equals lambda.
+\verb{(total ages) x (total ages)}. The dominant eigenvalue equals lambda;
+\code{\link[=lambda_mpm]{lambda_mpm()}} and \code{\link[=r0_mpm]{r0_mpm()}} return lambda and lifetime replacement (R0)
+from this matrix without an eigen-decomposition.
 }
 \description{
 Converts life-history parameters into a full age-based (Leslie-type)
 matrix by "unrolling" each juvenile stage into its constituent annual age
-classes. Supports fixed or variable stage durations and optional
-within-stage survival ramps. This is generally the recommended method for
-modeling any age-structured population.
+classes. Supports fixed or variable stage durations, optional
+within-stage survival ramps, and adult senescence with a maximum age. This
+is generally the recommended method for modeling any age-structured
+population.
 }
 \details{
 \strong{Pre-breeding census model.} All fertility terms implicitly assume that
@@ -45,23 +50,36 @@ row of the matrix is \code{f * fys} (fecundity × first-year survival). The
 matrix dimension equals \verb{sum(stage durations) + 1} (the \code{+1} is for the
 adult stage), or \code{max_age} when \code{as} specifies senescence.
 
-\strong{Variable stage durations.} When \code{t} has three columns (\code{dur}, \code{min},
-\code{max}), the probability distribution of ages at stage transition is
-computed via maximum-entropy optimization (\code{\link[=vari_dur]{vari_dur()}}) and convolved
-across stages.
+\strong{Stage durations.} Each juvenile stage has a probability distribution of
+durations, and these are convolved across stages to give the fraction of
+each age class in each stage. A fixed integer duration is a single value.
+A fixed non-integer duration is split between the two neighbouring
+integers so that the mean is matched. When \code{t} has three columns (\code{dur},
+\code{min}, \code{max}), the distribution is the maximum-entropy distribution
+returned by \code{\link[=vari_dur]{vari_dur()}}. With variable durations the matrix dimension is
+\verb{sum(maximum durations) + 1}.
 
 \strong{Survival ramp.} When \code{js} has a \code{min} column, annual survival within
 each stage follows a monotonically increasing or decreasing curve
-(computed by \code{\link[=ramp_fun]{ramp_fun()}}) that starts at the specified minimum (or the
-previous stage's maximum if \code{min = NA}) and ends at the minimum survival
-of the subsequent stage, while matching the specified mean.
+(computed by \code{\link[=ramp_fun]{ramp_fun()}}) that matches the specified mean. It starts at
+the specified minimum, or, if \code{min = NA}, from the mean survival of the
+previous stage (first-year survival for the first stage), and heads toward
+the mean survival of the next stage. With variable durations the ramp
+spans the mean duration of the stage.
+
+\strong{Senescence.} When \code{as} has columns \code{old_age} and \code{max_age}, adults are
+unrolled by age, survival declines linearly from \code{mean} at \code{old_age} to 0
+at \code{max_age}, and no individual survives beyond \code{max_age}. Setting
+\code{old_age} equal to \code{max_age} gives constant adult survival with a hard
+maximum age.
 }
 \examples{
 # Fixed duration, no ramp
 scen <- gen_scen(fysurv=0.45, jsurv=0.75, asurv=0.96,
                  fec=1.5, dur=9, ramp=FALSE)
 mat <- do_unroll(scen$fysurv, scen$jsurv, scen$asurv, scen$fec, scen$dur)
-popbio::lambda(mat)
+lambda_mpm(mat)
+r0_mpm(mat)
 
 # Variable stage duration with survival ramp
 scen7 <- gen_scen(
@@ -74,7 +92,7 @@ scen7 <- gen_scen(
 )
 mat7 <- do_unroll(scen7$fysurv, scen7$jsurv, scen7$asurv,
                   scen7$fec, scen7$dur)
-popbio::lambda(mat7)
+lambda_mpm(mat7)
 
 }
 \references{
@@ -83,5 +101,6 @@ Persistent problems in the construction of matrix population models.
 \emph{Ecological modelling}, 406, pp.33-43.
 }
 \seealso{
-\code{\link[=do_aas]{do_aas()}}, \code{\link[=do_fas]{do_fas()}}, \code{\link[=ramp_fun]{ramp_fun()}}, \code{\link[=vari_dur]{vari_dur()}}
+\code{\link[=lambda_mpm]{lambda_mpm()}}, \code{\link[=r0_mpm]{r0_mpm()}}, \code{\link[=do_aas]{do_aas()}}, \code{\link[=do_fas]{do_fas()}}, \code{\link[=ramp_fun]{ramp_fun()}},
+\code{\link[=vari_dur]{vari_dur()}}
 }

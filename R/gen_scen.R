@@ -16,8 +16,10 @@
 #'   female per year, excluding first-year survival). This function currently
 #'   assumes that the final (adult) stage is the only reproductive stage.
 #' @param dur Either a numeric vector of stage durations (one per juvenile
-#'   stage) or a data frame with columns `dur`, `min`, and `max` for variable
-#'   stage durations and number of rows equal to the number of stages.
+#'   stage) or a data frame with columns `dur` (mean), `min`, and `max` for
+#'   variable stage durations and number of rows equal to the number of
+#'   juvenile stages. See [vari_dur()] for how the distribution of durations
+#'   is built.
 #' @param ramp Logical. If `TRUE`, juvenile survival increases monotonically
 #'   within each stage (a "ramp"), constrained to match the specified mean.
 #'   Only used when `jsurv` is supplied as a vector; if `jsurv` is already a

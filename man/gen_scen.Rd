@@ -24,8 +24,10 @@ female per year, excluding first-year survival). This function currently
 assumes that the final (adult) stage is the only reproductive stage.}
 
 \item{dur}{Either a numeric vector of stage durations (one per juvenile
-stage) or a data frame with columns \code{dur}, \code{min}, and \code{max} for variable
-stage durations and number of rows equal to the number of stages.}
+stage) or a data frame with columns \code{dur} (mean), \code{min}, and \code{max} for
+variable stage durations and number of rows equal to the number of
+juvenile stages. See \code{\link[=vari_dur]{vari_dur()}} for how the distribution of durations
+is built.}
 
 \item{ramp}{Logical. If \code{TRUE}, juvenile survival increases monotonically
 within each stage (a "ramp"), constrained to match the specified mean.

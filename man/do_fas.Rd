@@ -25,13 +25,15 @@ adult female per year. Does \strong{not} include first-year survival adjustment
 
 \item{t}{Data frame of stage durations, one row per juvenile stage. Either
 one column (\code{dur}) for fixed duration, or three columns (\code{dur}, \code{min},
-\code{max}) for variable durations.}
+\code{max}) for variable durations, where \code{dur} is the mean. A fixed
+non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the two
+neighbouring integer durations.}
 }
 \value{
 A square numeric stage-based matrix.
 }
 \description{
-Implements the "Fixed Age at Stage" (FAS) approximation, in which exactly
+Implements the "Flat Age-Within-Stage" (FAS) approximation, in which exactly
 \code{1/t} of each stage is assumed to transition each year regardless of
 lambda. This method is known to be incorrect in most cases and is included
 for comparison purposes only.

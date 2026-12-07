@@ -17,7 +17,9 @@
 #'   (that is handled via `fys`).
 #' @param t Data frame of stage durations, one row per juvenile stage. Either
 #'   one column (`dur`) for fixed duration, or three columns (`dur`, `min`,
-#'   `max`) for variable durations.
+#'   `max`) for variable durations, where `dur` is the mean. A fixed
+#'   non-integer duration is treated by [do_unroll()] as a mix of the two
+#'   neighbouring integer durations.
 #'
 #' @return Invisibly returns `NULL`. Called for its side-effect of stopping
 #'   with an informative error message if any input is invalid.

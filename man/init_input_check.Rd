@@ -25,7 +25,9 @@ adult female per year. Does \strong{not} include first-year survival adjustment
 
 \item{t}{Data frame of stage durations, one row per juvenile stage. Either
 one column (\code{dur}) for fixed duration, or three columns (\code{dur}, \code{min},
-\code{max}) for variable durations.}
+\code{max}) for variable durations, where \code{dur} is the mean. A fixed
+non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the two
+neighbouring integer durations.}
 }
 \value{
 Invisibly returns \code{NULL}. Called for its side-effect of stopping
