@@ -39,6 +39,15 @@ Kendall, B.E., Fujiwara, M., Diaz-Lopez, J., Schneider, S., Voigt, J. and Wiesne
 Persistent problems in the construction of matrix population models.
 \emph{Ecological modelling}, 406, pp.33-43.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://kevintshoemaker.github.io/MPM/}
+  \item \url{https://github.com/kevintshoemaker/MPM}
+  \item Report bugs at \url{https://github.com/kevintshoemaker/MPM/issues}
+}
+
+}
 \author{
 \strong{Maintainer}: Kevin Shoemaker \email{kevintshoemaker@gmail.com}
 

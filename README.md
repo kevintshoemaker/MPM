@@ -2,6 +2,7 @@
 # MPM
 
 <!-- badges: start -->
+[![R-CMD-check](https://github.com/kevintshoemaker/MPM/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/kevintshoemaker/MPM/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
 MPM builds matrix population models from the information wildlife ecologists 
@@ -13,6 +14,9 @@ and adult senescence with a maximum age.
 From the model it returns the population growth rate (lambda), lifetime 
 replacement (R0), generation time, the stable age distribution, reproductive 
 values, and the sensitivity of lambda to each input.
+
+A worked introduction is in the vignette, `vignette("MPM")`, and on the 
+[package website](https://kevintshoemaker.github.io/MPM/).
 
 ## Installation
 

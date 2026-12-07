@@ -1,0 +1,29 @@
+url: https://kevintshoemaker.github.io/MPM/
+template:
+  bootstrap: 5
+
+reference:
+- title: Build a model
+  desc: From life-history inputs to a matrix.
+  contents:
+  - mpm
+  - gen_scen
+  - do_unroll
+  - do_aas
+  - do_fas
+- title: Results from a model
+  desc: >
+    Growth rate, lifetime replacement and related results for a matrix from
+    `mpm()` or `do_unroll()`, without an eigen-decomposition.
+  contents:
+  - lambda_mpm
+  - r0_mpm
+  - gen_time_mpm
+  - stable_age_mpm
+  - repro_value_mpm
+  - life_expect_mpm
+  - sens_mpm
+- title: Building blocks
+  contents:
+  - vari_dur
+  - ramp_fun

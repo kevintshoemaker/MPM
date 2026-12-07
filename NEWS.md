@@ -2,6 +2,9 @@
 
 ## New features
 
+* New vignette, "Getting started with MPM" (`vignette("MPM")`), and a package 
+  website at <https://kevintshoemaker.github.io/MPM/>.
+
 * New `mpm()` builds a model in one call from plain numbers and returns the 
   matrix with its inputs attached; printing it shows lambda, R0, generation 
   time and life expectancy, and `summary()` returns them. `sens_mpm()` accepts 

@@ -1,18 +1,25 @@
 Package: MPM
-Title: Functions for Constructing and Testing Matrix Population Models
+Title: Matrix Population Models from Basic Life-History Information
 Version: 0.0.0.9000
 Authors@R: 
     person("Kevin", "Shoemaker", , "kevintshoemaker@gmail.com", role = c("aut", "cre"))
-Description: Functions for building matrix population models from first-year,
-    juvenile and adult survival, fecundity and stage durations. Supports
-    variable stage durations, survival ramps within juvenile stages, and adult
-    senescence with a maximum age, and returns the population growth rate and
-    lifetime replacement rate without an eigen-decomposition.
+Description: Builds matrix population models from first-year, juvenile and
+    adult survival, fecundity and stage durations. Supports variable stage
+    durations, survival ramps within juvenile stages, fecundity that changes
+    with age, and adult senescence with a maximum age. Returns the population
+    growth rate, lifetime replacement rate, generation time, stable age
+    distribution and reproductive values without an eigen-decomposition, and
+    the sensitivity of the growth rate to each input.
 License: MIT + file LICENSE
+URL: https://kevintshoemaker.github.io/MPM/, https://github.com/kevintshoemaker/MPM
+BugReports: https://github.com/kevintshoemaker/MPM/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
 Suggests:
+    knitr,
     popbio,
+    rmarkdown,
     testthat (>= 3.0.0)
+VignetteBuilder: knitr
 Config/testthat/edition: 3
