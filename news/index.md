@@ -1,0 +1,156 @@
+# Changelog
+
+## MPM (development version)
+
+### New features
+
+- New vignette, “Getting started with MPM”
+  ([`vignette("MPM")`](https://kevintshoemaker.github.io/MPM/articles/MPM.md)),
+  and a package website at <https://kevintshoemaker.github.io/MPM/>.
+
+- New [`mpm()`](https://kevintshoemaker.github.io/MPM/reference/mpm.md)
+  builds a model in one call from plain numbers and returns the matrix
+  with its inputs attached; printing it shows lambda, R0, generation
+  time and life expectancy, and
+  [`summary()`](https://rdrr.io/r/base/summary.html) returns them.
+  [`sens_mpm()`](https://kevintshoemaker.github.io/MPM/reference/sens_mpm.md)
+  accepts the result directly.
+
+- New
+  [`lambda_mpm()`](https://kevintshoemaker.github.io/MPM/reference/lambda_mpm.md)
+  returns lambda for a
+  [`do_unroll()`](https://kevintshoemaker.github.io/MPM/reference/do_unroll.md)
+  matrix by solving the Euler-Lotka equation directly, without an
+  eigen-decomposition (about 50 times faster than
+  [`popbio::lambda()`](https://rdrr.io/pkg/popbio/man/lambda.html) on a
+  120 x 120 matrix).
+
+- New
+  [`r0_mpm()`](https://kevintshoemaker.github.io/MPM/reference/r0_mpm.md)
+  returns lifetime replacement (R0) for a
+  [`do_unroll()`](https://kevintshoemaker.github.io/MPM/reference/do_unroll.md)
+  matrix.
+
+- New
+  [`gen_time_mpm()`](https://kevintshoemaker.github.io/MPM/reference/gen_time_mpm.md)
+  (generation time, stable or cohort),
+  [`stable_age_mpm()`](https://kevintshoemaker.github.io/MPM/reference/stable_age_mpm.md)
+  (stable age distribution),
+  [`repro_value_mpm()`](https://kevintshoemaker.github.io/MPM/reference/repro_value_mpm.md)
+  (reproductive values) and
+  [`life_expect_mpm()`](https://kevintshoemaker.github.io/MPM/reference/life_expect_mpm.md)
+  (life expectancy at age 1) for a
+  [`do_unroll()`](https://kevintshoemaker.github.io/MPM/reference/do_unroll.md)
+  matrix, all from the survivorship and fertility schedule without an
+  eigen-decomposition.
+
+- [`vari_dur()`](https://kevintshoemaker.github.io/MPM/reference/vari_dur.md)
+  gains `sdd`, the standard deviation of stage duration. The default is
+  unchanged (one fifth of the range).
+
+- The stage-duration argument (`t` of the `do_*()` functions, `dur` of
+  [`gen_scen()`](https://kevintshoemaker.github.io/MPM/reference/gen_scen.md))
+  accepts an optional fourth column `sd`, the standard deviation of a
+  variable duration.
+
+- The distribution of a stage duration can be given directly: `t` can be
+  a list with one element per juvenile stage, each a single number or a
+  data frame with columns `dur` and `prob`, such as the output of
+  [`vari_dur()`](https://kevintshoemaker.github.io/MPM/reference/vari_dur.md).
+  [`do_aas()`](https://kevintshoemaker.github.io/MPM/reference/do_aas.md)
+  and
+  [`do_fas()`](https://kevintshoemaker.github.io/MPM/reference/do_fas.md)
+  use its mean.
+
+- New
+  [`sens_mpm()`](https://kevintshoemaker.github.io/MPM/reference/sens_mpm.md)
+  returns the sensitivity and elasticity of lambda to each life-history
+  input: first-year, juvenile and adult survival, fecundity, and the
+  duration of each juvenile stage.
+
+- Fecundity can change with age in
+  [`do_unroll()`](https://kevintshoemaker.github.io/MPM/reference/do_unroll.md):
+  `f` (`fec` in
+  [`gen_scen()`](https://kevintshoemaker.github.io/MPM/reference/gen_scen.md))
+  can be a data frame with columns `age` and `fec`, interpolated
+  linearly between the listed ages and constant beyond them.
+
+- The warning about an unattainable standard deviation is now shown once
+  per session for each distinct case, so a loop over many scenarios is
+  not flooded. `options(MPM.warn_once = FALSE)` restores a warning on
+  every call.
+
+### Changes that affect results
+
+- [`do_aas()`](https://kevintshoemaker.github.io/MPM/reference/do_aas.md)
+  now solves for lambda exactly, as the root of the Euler-Lotka
+  equation, instead of iterating to a tolerance of 1e-6. Matrix entries
+  change by up to about 1e-6 where the old loop converged. Inputs on
+  which the old loop oscillated or hung (long juvenile stage with
+  juvenile survival above adult survival) now return the correct matrix.
+- [`do_aas()`](https://kevintshoemaker.github.io/MPM/reference/do_aas.md):
+  the transition fraction when juvenile survival equals lambda is now
+  `1/t` (the correct limit) rather than 0.5.
+- [`vari_dur()`](https://kevintshoemaker.github.io/MPM/reference/vari_dur.md)
+  now finds the maximum-entropy duration distribution exactly. With a
+  fixed mean and variance that distribution is
+  `p_x proportional to exp(a x + b x^2)`, so only `a` and `b` are solved
+  for, by Newton’s method, instead of optimising every probability with
+  `Rsolnp`. About 200 times faster. Probabilities differ from the
+  previous ones by up to about 3e-4 (the optimiser stopped short of the
+  optimum); lambda from
+  [`do_unroll()`](https://kevintshoemaker.github.io/MPM/reference/do_unroll.md)
+  changes by less than 1e-6.
+- [`vari_dur()`](https://kevintshoemaker.github.io/MPM/reference/vari_dur.md)
+  now warns when the requested standard deviation is not attainable with
+  the requested mean (for example a mean equal to the minimum), keeps
+  the mean and uses the nearest attainable spread. Previously it
+  silently returned a distribution with a different mean. A mean outside
+  the range is now an error.
+- [`do_unroll()`](https://kevintshoemaker.github.io/MPM/reference/do_unroll.md):
+  with three or more juvenile stages, the survival ramp of the third and
+  later stages was placed at the ages of stage 2, leaving those stages
+  at a constant survival. Each ramp now starts at the first age of its
+  own stage. Results with one or two juvenile stages are unchanged.
+- [`vari_dur()`](https://kevintshoemaker.github.io/MPM/reference/vari_dur.md)
+  now returns a single duration with probability 1 when the minimum and
+  maximum are equal. Previously
+  [`do_unroll()`](https://kevintshoemaker.github.io/MPM/reference/do_unroll.md)
+  returned a matrix in which no individual matured when the first
+  juvenile stage had a fixed duration and another stage was variable or
+  non-integer.
+- [`do_unroll()`](https://kevintshoemaker.github.io/MPM/reference/do_unroll.md):
+  a survival ramp on a stage whose mean duration is not a whole number,
+  or which follows such a stage, is now defined. The ramp of a stage
+  covers the ages from the end of the previous stage for the mean
+  duration of the stage, and the mean is matched over the whole ages in
+  that span. Previously the ramp was fitted to the wrong number of
+  years, or, when the stage started part-way through a year, not applied
+  at all. Ramps on stages with whole-number mean durations are
+  unchanged.
+- [`ramp_fun()`](https://kevintshoemaker.github.io/MPM/reference/ramp_fun.md)
+  now stops if `y` is not a whole number of at least 2.
+
+### Bug fixes and other changes
+
+- [`do_unroll()`](https://kevintshoemaker.github.io/MPM/reference/do_unroll.md)
+  no longer errors when there is more than one juvenile stage (R \>=
+  4.2), or for a single one-year juvenile stage.
+- [`do_unroll()`](https://kevintshoemaker.github.io/MPM/reference/do_unroll.md)
+  was rewritten on plain vectors and is about three times faster; its
+  results are unchanged.
+- [`do_aas()`](https://kevintshoemaker.github.io/MPM/reference/do_aas.md)
+  and
+  [`do_fas()`](https://kevintshoemaker.github.io/MPM/reference/do_fas.md)
+  now warn when `old_age` and `max_age` are supplied, since both methods
+  ignore them.
+- Inputs are checked more thoroughly. Survival rates outside 0 to 1,
+  negative fecundity, non-positive durations, a mean duration outside
+  its minimum and maximum, different numbers of rows in `js` and `t`,
+  and `old_age` and `max_age` that are not whole numbers with
+  `old_age <= max_age` and `max_age` beyond the last juvenile age are
+  now errors with a clear message.
+- The package no longer has any required dependencies: `Rsolnp` and
+  `memoise` are no longer used, and `popbio` is now only suggested (it
+  is used in the tests).
+- Documentation was revised throughout.
