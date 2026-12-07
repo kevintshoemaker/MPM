@@ -6,6 +6,11 @@
   Euler-Lotka equation directly, without an eigen-decomposition (about 50 
   times faster than `popbio::lambda()` on a 120 x 120 matrix).
 * New `r0_mpm()` returns lifetime replacement (R0) for a `do_unroll()` matrix.
+* New `gen_time_mpm()` (generation time, stable or cohort), 
+  `stable_age_mpm()` (stable age distribution), `repro_value_mpm()` 
+  (reproductive values) and `life_expect_mpm()` (life expectancy at age 1) 
+  for a `do_unroll()` matrix, all from the survivorship and fertility 
+  schedule without an eigen-decomposition.
 * `vari_dur()` gains `sdd`, the standard deviation of stage duration. The 
   default is unchanged (one fifth of the range).
 * The stage-duration argument (`t` of the `do_*()` functions, `dur` of 

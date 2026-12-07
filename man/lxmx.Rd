@@ -10,8 +10,9 @@ lxmx(mat)
 \item{mat}{Square numeric matrix from \code{\link[=do_unroll]{do_unroll()}}.}
 }
 \value{
-A list with \code{c}, the products \verb{l_x m_x} for ages \verb{x = 1..n}, and
-\code{a}, the self-loop of the last class (0 if there is none).
+A list with \code{c}, the products \verb{l_x m_x} for ages \verb{x = 1..n}; \code{a},
+the self-loop of the last class (0 if there is none); and \code{l}, survival
+from age 1 to each age.
 }
 \description{
 Internal helper. Reads survival from the subdiagonal and fertility from the

@@ -9,8 +9,9 @@
 #'
 #' @param mat Square numeric matrix from [do_unroll()].
 #'
-#' @return A list with `c`, the products `l_x m_x` for ages `x = 1..n`, and
-#'   `a`, the self-loop of the last class (0 if there is none).
+#' @return A list with `c`, the products `l_x m_x` for ages `x = 1..n`; `a`,
+#'   the self-loop of the last class (0 if there is none); and `l`, survival
+#'   from age 1 to each age.
 #'
 #' @keywords internal
 lxmx <- function(mat){
@@ -19,7 +20,8 @@ lxmx <- function(mat){
   ix = cbind(2:n,1:(n-1))
   z = mat; z[1,] = 0; z[ix] = 0; z[n,n] = 0
   if(any(z!=0) || any(mat<0) || mat[1,1]!=0) stop("'mat' must be an age-based matrix from do_unroll(): fertility in the first row (none at age 1), survival on the subdiagonal and, optionally, a self-loop in the last class")
-  list(c=c(1,cumprod(mat[ix]))*mat[1,], a=mat[n,n])
+  l = c(1,cumprod(mat[ix]))
+  list(c=l*mat[1,], a=mat[n,n], l=l)
 }
 
 #' Population growth rate of an unrolled matrix without an eigen-decomposition
