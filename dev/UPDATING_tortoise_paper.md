@@ -5,17 +5,20 @@ Loope, Hunter & Shoemaker, "Diagnosis for a declining tortoise: systematic bias
 or extinction debt?" (`submission_bundle_v2`: `00_functions.R`,
 `02_analysis.R`, `03_interspecific_figure.R`).
 
-Written 2026-12-06 against MPM commit `99b5710` (branch `unroll-cleanup`).
-MPM `main` is at `8b76508`; the submitted analysis ran on `beb5568`.
+Written 2026-12-06 against MPM branch `vari-dur-closed-form` (code at commit
+`4ff0013`). MPM `main` is at `8b76508`; the submitted analysis ran on
+`beb5568`. See "Pinning the MPM version" for what each of these contains.
 
 ## Short version
 
-- **Nothing in the bundle has to change.** `gen_scen()` and `do_unroll()` keep
-  the same arguments and return the same matrices for every scenario the paper
-  uses.
-- **No number in the paper changes.** All 17 `lam_*` columns of
-  `cache/data_lambdas.rds` (8,208 rows each) were recomputed with the current
-  MPM; see the table below.
+- **The bundle runs unchanged.** `gen_scen()` and `do_unroll()` keep the same
+  arguments.
+- **One set of numbers changes: the `ma = 7` rows of the eight
+  variable-maturity scenarios**, where lambda rises by 0.001 to 0.004. The old
+  code was silently using a mean age at maturity of about 7.12 there; the new
+  code uses exactly 7 and warns. Details and options are below.
+- **Everything else reproduces.** Fixed-maturity scenarios match the cache to
+  5e-14, and variable-maturity scenarios at `ma` > 7 to 1.5e-7.
 - **Two optional updates are worth making:** use `lambda_mpm()` in place of
   `popbio::lambda()` (about 50 times faster on a 120 x 120 matrix), and use
   `r0_mpm()` for lifetime replacement (R0), which the revision now reports.
@@ -24,24 +27,72 @@ MPM `main` is at `8b76508`; the submitted analysis ran on `beb5568`.
 ## Verification against the cached lambda grid
 
 Each scenario in `make_scenario_fns()` was rebuilt with the current
-`do_unroll()` and its lambda compared with the cached column.
+`do_unroll()` and its lambda compared with the matching column of
+`cache/data_lambdas.rds` (8,208 rows each).
 
-| Scenarios | Largest difference from cache |
-|---|---|
-| `base`, `jr13`, `jr50`, `jr13_noants` | 2e-15 |
-| `max100`, `max120`, `max120_noants`, `jr13_120`, `jr50_120` | 5e-14 |
-| `vma20`, `both`, `both_120`, `both_noants`, `both_noants_120`, `vma20_120` | 2e-8 |
-| `vma50`, `vma50_120` | 2.4e-7 |
+| Scenarios | Rows | Largest difference from cache |
+|---|---|---|
+| `base`, `jr13`, `jr50`, `jr13_noants` | all | 2e-15 |
+| `max100`, `max120`, `max120_noants`, `jr13_120`, `jr50_120` | all | 5e-14 |
+| `vma20`, `both`, `both_120`, `both_noants`, `both_noants_120`, `vma20_120` | `ma` > 7 | 8e-9 |
+| `vma50`, `vma50_120` | `ma` > 7 | 1.5e-7 |
+| all eight variable-maturity scenarios | `ma` = 7 | 0.0026 to 0.0039 |
 
 `Fa` (first row, last column of the `base` matrix) is identical.
 
-The differences in the variable-maturity scenarios do not come from the MPM
-changes. The original code (`beb5568`) run on the same machine gives matrices
-identical to the current code and the same 2.4e-7 difference from the cache.
-They come from the numerical optimiser inside `vari_dur()`
-(`Rsolnp::solnp`, version 2.0.1 here), which converges to slightly different
-values on different machines or package versions. Expect agreement to about
-1e-6 in those columns, not to machine precision.
+The small differences at `ma` > 7 are not a change in the model. The old
+`vari_dur()` used a general-purpose optimiser (`Rsolnp::solnp`) that stopped
+slightly short of the optimum and gave slightly different answers on different
+machines. The new one solves the same problem exactly.
+
+## The change at `ma = 7`
+
+For `ma = 7`, `make_var_dur()` returns `dur = 6, min = 6, max = 8` for both
+`range = 0.2` and `range = 0.5`: the lower side is clamped by `hardmin`, and
+the upper side is padded to give three values. A mean duration equal to the
+minimum is only possible if every individual matures at exactly that duration,
+so the requested spread (SD = 0.4) cannot be met.
+
+| | Requested | Old `vari_dur(6, 6, 8)` | New `vari_dur(6, 6, 8)` |
+|---|---|---|---|
+| Mean juvenile duration | 6 | 6.118 | 6 |
+| SD | 0.4 | 0.348 | 0 |
+| Warning | | none | yes |
+
+The old optimiser returned a distribution with the wrong mean and said
+nothing. The new rule is: keep the requested mean, use the nearest attainable
+spread, and warn. Here that means everyone matures at exactly 7, so at
+`ma = 7` each variable-maturity scenario now equals its fixed-maturity
+counterpart (`vma20` equals `base` to 2e-16).
+
+Mean change in lambda across the `ma = 7` rows (new minus cache):
+
+| Scenario | Mean change |
+|---|---|
+| `vma20`, `vma50`, `vma20_120`, `vma50_120` | +0.0023 |
+| `both_noants`, `both_noants_120` | +0.0017 |
+| `both`, `both_120` | +0.0010 |
+
+Where it can matter:
+
+- Any comparison of a variable-maturity scenario with a fixed-maturity one at
+  `ma = 7`, such as the lambda-effect comparisons.
+- Per-population lambdas in `run_pop_lambdas()` for populations whose `MA`
+  rounds to 7.
+- The heat maps are less exposed: `bubble_plotter()` and `cloud_plotter()`
+  draw from `ma = 8` upward, though contours near the left edge may still be
+  interpolated from the `ma = 7` rows.
+
+What to do about it is a modelling choice for the authors:
+
+1. Accept it: at `ma = 7` with `hardmin = 7`, maturity is fixed at 7. This
+   is the literal reading of the inputs and needs no code change. The loop
+   will emit one warning per affected call; wrap those calls in
+   `suppressWarnings()` if that is too noisy.
+2. Allow real variation at `ma = 7` by letting the range in `make_var_dur()`
+   extend below `hardmin` (or above the mean on both sides), so the mean is no
+   longer at the edge.
+3. Drop `ma = 7` from the variable-maturity scenarios.
 
 ## What changed in MPM
 
@@ -54,8 +105,12 @@ Relevant to the paper:
 - New `r0_mpm(mat)`: lifetime replacement `R0 = sum_x l_x m_x` of a
   `do_unroll()` matrix. A last class with a self-loop (no maximum age) is
   summed as an infinite geometric tail.
+- `vari_dur()` now solves for the maximum-entropy duration distribution
+  exactly (it has the form `p_x ~ exp(a x + b x^2)`), handles unattainable
+  requests as described above, and has a new `sdd` argument for the standard
+  deviation. MPM no longer depends on `Rsolnp` or `memoise`. The
+  `library(Rsolnp)` line in `02_analysis.R` is no longer needed for MPM.
 - `do_unroll()` was rewritten internally and is about three times faster.
-  Output is identical for all inputs the paper uses.
 
 Not used by the paper, listed so nothing is a surprise:
 
@@ -65,9 +120,7 @@ Not used by the paper, listed so nothing is a surprise:
 - `do_unroll()` bug fixes that only affect inputs the paper does not use:
   more than one juvenile stage (previously an error in R >= 4.2), survival
   ramps with three or more juvenile stages, a one-year juvenile stage, and
-  variable durations with `min == max`. `make_var_dur()` in `00_functions.R`
-  always pads the range to at least three values, so the last of these is
-  never reached.
+  variable durations with `min == max`.
 
 ## Optional update 1: `lambda_mpm()` for speed
 
@@ -94,14 +147,13 @@ lambda_mpm(scen[[nm]](Sj_fixed, Sa_fixed, fec, ma))
 Notes:
 
 - Results agree with `popbio::lambda()` far below the precision of anything
-  reported, so the cache does not need to be rebuilt for this change alone.
+  reported.
 - `lambda_mpm()` accepts only matrices from `do_unroll()`. It stops with an
   error on anything else, including `do_aas()` and `do_fas()` matrices.
 - Keep `library(popbio)` if anything else in the scripts uses it; search for
   other popbio calls before removing it.
 - With both changes, building all 17 scenarios for the 8,208-row grid took
-  about 70 seconds on the machine used for this check. Almost all of that is
-  now `do_unroll()`, not the eigenvalue.
+  about 75 seconds on the machine used for this check.
 
 ## Optional update 2: R0 from `r0_mpm()`
 
@@ -157,17 +209,18 @@ devtools::install_github("kevintshoemaker/MPM")
 
 For a reproducible bundle, install a fixed reference instead. No release tag
 exists yet; Kevin Shoemaker will create one for the paper to cite. Until then
-a commit hash works:
+a commit hash or branch name works:
 
 ```r
 devtools::install_github("kevintshoemaker/MPM", ref = "8b76508")   # current main
 ```
 
-| Reference | What it is |
-|---|---|
-| `beb5568` | the version the submitted analysis ran on; no `lambda_mpm()` or `r0_mpm()` |
-| `8b76508` | current `main`: adds `lambda_mpm()`, `r0_mpm()`, exact `do_aas()` |
-| `99b5710` | branch `unroll-cleanup`, not yet merged: faster `do_unroll()` and the bug fixes listed above |
+| Reference | What it is | Paper numbers |
+|---|---|---|
+| `beb5568` | the version the submitted analysis ran on | as submitted |
+| `8b76508` | current `main`: adds `lambda_mpm()`, `r0_mpm()`, exact `do_aas()` | as submitted |
+| branch `unroll-cleanup` | not yet on GitHub: faster `do_unroll()` and its bug fixes | as submitted |
+| branch `vari-dur-closed-form` | not yet on GitHub: the above plus the exact `vari_dur()` | `ma = 7` variable-maturity rows change |
 
 Replace the hash with the tag name once it exists, and cite that tag in the
 paper.
@@ -181,61 +234,19 @@ paper.
   Removing the rounding is therefore possible, but it would change the
   per-population lambdas, so it is a modelling decision and not part of this
   update.
-- **`make_var_dur()`**. It still produces valid input. Do not simplify the
-  padding to three values; `vari_dur()` needs at least three durations for the
-  optimiser.
-
-## Known issue: variable maturity at `ma = 7`
-
-This is in the existing results, not something the MPM update introduces.
-
-For `ma = 7`, `make_var_dur()` returns `dur = 6, min = 6, max = 8` for both
-`range = 0.2` and `range = 0.5` (the lower side is clamped by `hardmin`, and
-the upper side is padded to give three values). A mean duration equal to the
-minimum can only be met if every individual matures at exactly that duration,
-which contradicts the spread `vari_dur()` is asked to match (SD = 0.4). The
-request has no solution, and the optimiser returns a distribution anyway,
-without a warning:
-
-| | Requested | Returned by `vari_dur(6, 6, 8)` |
-|---|---|---|
-| Mean juvenile duration | 6 | 6.118 |
-| SD | 0.4 | 0.348 |
-
-So the `ma = 7` rows of every variable-maturity scenario (`vma20`, `vma50`,
-`both`, `both_120`, `both_noants`, `both_noants_120`, `vma20_120`,
-`vma50_120`) are effectively computed at a mean age at maturity of about
-7.12, while the fixed-maturity scenarios in the same rows use exactly 7. The
-other grid values checked (`ma` = 8, 9, 10, 12, 15, 20, 24) match their
-requested mean and SD.
-
-Where it can matter:
-
-- Any comparison of a variable-maturity scenario with a fixed-maturity one at
-  `ma = 7`, such as the lambda-effect comparisons.
-- Per-population lambdas in `run_pop_lambdas()` for populations whose `MA`
-  rounds to 7.
-- The heat maps are less exposed: `bubble_plotter()` and `cloud_plotter()`
-  draw from `ma = 8` upward, though contours near the left edge may still be
-  interpolated from the `ma = 7` rows.
-
-Nothing needs to be done to keep reproducing the submitted numbers. To remove
-the inconsistency, the choice is a modelling one: for example, let the range
-at `ma = 7` extend below `hardmin`, or treat `ma = 7` as fixed maturity in the
-variable scenarios, or drop `ma = 7` from the variable-maturity grid. A future
-MPM version is likely to stop with an error on a request like this one, so it
-is worth settling before then.
+- **`make_var_dur()`**, apart from a deliberate decision about `ma = 7`.
 
 ## Open question on the variable-maturity scenarios
 
 `vari_dur()` sets the standard deviation of the duration distribution to
-**one fifth** of the range (`(max - min) / 5`), while the starting values for
-the optimiser use one quarter and the paper's supplement is understood to
-describe it as one quarter of the range. The code has not been changed, so the
-`vma*` and `both*` results are what they were. Either the supplement text or
-the code should be brought into line before resubmission; Kevin Shoemaker is
-deciding which. If the code changes, every variable-maturity column will
-change and the cache must be rebuilt.
+**one fifth** of the range by default, while the paper's supplement is
+understood to describe it as one quarter of the range. The default has not
+been changed. Either the supplement text or the code should be brought into
+line before resubmission; Kevin Shoemaker is deciding which. With the new
+`sdd` argument the standard deviation is now explicit, but `gen_scen()` and
+`do_unroll()` do not pass it through yet, so a change to one quarter would be
+made in MPM. If it changes, every variable-maturity column will change and
+the cache must be rebuilt.
 
 ## Checklist for an agent applying this update
 
@@ -243,15 +254,22 @@ change and the cache must be rebuilt.
 2. Keep a copy of the existing `cache/data_lambdas.rds`.
 3. Make optional updates 1 and 2 in `02_analysis.R`.
 4. Delete the cache, rerun Section 5, and compare every `lam_*` column with
-   the saved copy. Accept differences up to 1e-6; investigate anything larger.
+   the saved copy.
 
    ```r
    old <- readRDS("cache/data_lambdas_old.rds")$data
    new <- readRDS("cache/data_lambdas.rds")$data
    lam <- grep("^lam_", names(old), value = TRUE)
-   sapply(lam, function(nm) max(abs(old[[nm]] - new[[nm]])))
+   k <- old$ma == 7
+   sapply(lam, function(nm) max(abs(old[[nm]][!k] - new[[nm]][!k])))  # expect < 1e-6
+   sapply(lam, function(nm) max(abs(old[[nm]][k]  - new[[nm]][k])))   # see below
    ```
-5. Check that `r0_*  < 1` matches `lam_* < 1` row by row for each scenario.
+
+   With an MPM version that includes the exact `vari_dur()`, the `ma = 7` rows
+   of the eight variable-maturity columns differ by up to 0.004 and all other
+   columns agree to 1e-6. With `8b76508` or earlier, every column agrees to
+   1e-6. Investigate anything else.
+5. Check that `r0_* < 1` matches `lam_* < 1` row by row for each scenario.
 6. Update the install line and the bundle `README.md` to the pinned version.
-7. Do not change scenario definitions, `make_var_dur()`, or the rounding of
-   `ma` as part of this update.
+7. Do not change scenario definitions or the rounding of `ma` as part of this
+   update. Raise the `ma = 7` choice with the authors; do not pick one.

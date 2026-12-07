@@ -31,7 +31,6 @@ test_that("a mean outside the range is an error", {
   expect_error(vari_dur(9,10,12), "between the minimum and maximum")
 })
 
-# provisional: mean kept, spread reduced, with a warning (decision pending)
 test_that("unattainable standard deviations keep the mean and warn", {
   expect_warning(d <- vari_dur(6,6,8), "not attainable")
   expect_equal(d$prob, c(1,0,0))
