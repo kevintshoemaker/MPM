@@ -131,6 +131,6 @@ do_aas <- function(fys,js,as,f,t){
   for(g in 1:(n-1)) m0[g:(g+1),g] = thistrans_aas(ss[g],l,d$mean[g])
   if(d$var) warning("this method is only valid for exact stage durations: variable stage durations not supported. Only the mean durations in input 't' were used in this analysis")
   if(ncol(js)>1) warning("this method is only valid for constant survival within stage: survival 'ramp' not supported. Only first column of input 'js' was used in this analysis")
-  if(ncol(as)>1) warning("this method does not support senescence or a maximum age. Only first column of input 'as' was used in this analysis")
+  if(ncol(as)>1) warning("this method does not support senescence or a maximum age. Only first column of input 'as' was used in this analysis; use do_unroll() for senescence or a maximum age")
   m0
 }
