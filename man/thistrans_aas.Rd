@@ -2,22 +2,24 @@
 % Please edit documentation in R/do_aas.R
 \name{thistrans_aas}
 \alias{thistrans_aas}
-\title{Stage transition sub-diagonal entries (AAS method)}
+\title{Matrix entries for one juvenile stage (AAS method)}
 \usage{
 thistrans_aas(s, l, t)
 }
 \arguments{
 \item{s}{Numeric scalar. Survival of the focal stage.}
 
-\item{l}{Numeric scalar. Current lambda estimate.}
+\item{l}{Numeric scalar. Population growth rate (lambda).}
 
-\item{t}{Numeric scalar. Duration of the focal stage.}
+\item{t}{Numeric scalar. Duration of the focal stage (years).}
 }
 \value{
-Numeric vector of length 2: \code{c(stay, transition)} probabilities
-(both multiplied by \code{s}).
+Numeric vector of length 2: \code{c(stay, transition)}, equal to
+\code{c(s * (1 - gamma), s * gamma)}.
 }
 \description{
-Stage transition sub-diagonal entries (AAS method)
+Internal helper. Splits the survival of a stage into the probability of
+surviving and staying in the stage and the probability of surviving and
+moving to the next stage.
 }
 \keyword{internal}

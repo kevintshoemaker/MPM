@@ -7,40 +7,54 @@
 gen_scen(fysurv, jsurv, asurv, fec, dur, ramp)
 }
 \arguments{
-\item{fysurv}{Numeric scalar. First-year survival probability.}
+\item{fysurv}{Numeric scalar. First-year survival probability (birth to
+age 1).}
 
-\item{jsurv}{Either a numeric vector of mean juvenile survival rates (one
-per stage) or a data frame with columns \code{mean} and optionally \code{min} when
-a survival ramp is desired.}
+\item{jsurv}{Either a numeric vector of mean annual juvenile survival
+rates (one per juvenile stage) or a data frame with one row per juvenile
+stage and columns \code{mean} and, for a survival ramp, \code{min}: the survival at
+the start of the stage, or \code{NA} to start from the survival of the
+previous stage.}
 
-\item{asurv}{Either a numeric scalar (adult survival probability) or a data
-frame with columns \code{mean},\code{old_age} (age when senescence begins), and
-\code{max_age} (maximum age attainable by this species). The current model
-assumes that survival declines linearly to 0 beginning at the 'old_age'
-threshold.}
+\item{asurv}{Either a numeric scalar (annual adult survival probability)
+or a one-row data frame with columns \code{mean}, \code{old_age} (age when
+senescence begins) and \code{max_age} (maximum age). Adult survival is \code{mean}
+up to \code{old_age} and then declines linearly to 0 at \code{max_age}. Set
+\code{old_age} equal to \code{max_age} for constant adult survival with a hard
+maximum age. Only \code{\link[=do_unroll]{do_unroll()}} uses \code{old_age} and \code{max_age}.}
 
-\item{fec}{Numeric scalar. Annual fecundity (female offspring per adult
-female per year, excluding first-year survival). This function currently
-assumes that the final (adult) stage is the only reproductive stage.}
+\item{fec}{Numeric scalar. Annual fecundity: female offspring per adult
+female per year, before first-year survival.}
 
-\item{dur}{Either a numeric vector of stage durations (one per juvenile
-stage) or a data frame with columns \code{dur} (mean), \code{min}, and \code{max} for
-variable stage durations and number of rows equal to the number of
-juvenile stages. See \code{\link[=vari_dur]{vari_dur()}} for how the distribution of durations
-is built.}
+\item{dur}{Either a numeric vector of stage durations in years (one per
+juvenile stage) or a data frame with one row per juvenile stage and
+columns \code{dur} (mean), \code{min} and \code{max} for variable stage durations. See
+\code{\link[=vari_dur]{vari_dur()}} for how the distribution of durations is built. Age at
+first reproduction is \code{sum(dur) + 1}.}
 
-\item{ramp}{Logical. If \code{TRUE}, juvenile survival increases monotonically
-within each stage (a "ramp"), constrained to match the specified mean.
-Only used when \code{jsurv} is supplied as a vector; if \code{jsurv} is already a
-data frame this argument is ignored.}
+\item{ramp}{Logical. Only used when \code{jsurv} is a vector. If \code{TRUE},
+juvenile survival ramps within each stage, starting from the survival of
+the previous stage (first-year survival for the first stage) and
+matching the specified mean. If \code{jsurv} is a data frame this argument is
+ignored: a ramp is used when the data frame has a \code{min} column.}
 }
 \value{
-A named list with elements \code{fysurv}, \code{jsurv}, \code{asurv}, \code{fec},
-and \code{dur}.
+A named list with elements \code{fysurv} (numeric), \code{jsurv} (data
+frame), \code{asurv} (data frame), \code{fec} (numeric) and \code{dur} (data frame),
+corresponding to the arguments \code{fys}, \code{js}, \code{as}, \code{f} and \code{t} of
+\code{\link[=do_unroll]{do_unroll()}}, \code{\link[=do_aas]{do_aas()}} and \code{\link[=do_fas]{do_fas()}}.
 }
 \description{
-A convenience wrapper that packages life-history parameters into a named
-list accepted by \code{\link[=do_aas]{do_aas()}}, \code{\link[=do_fas]{do_fas()}}, and \code{\link[=do_unroll]{do_unroll()}}.
+A convenience wrapper that turns life-history parameters given as plain
+numbers into the data frames that \code{\link[=do_unroll]{do_unroll()}}, \code{\link[=do_aas]{do_aas()}} and \code{\link[=do_fas]{do_fas()}}
+expect. The elements of the returned list are passed to those functions
+one by one, as in the examples.
+}
+\details{
+The life cycle has one or more juvenile stages followed by a single adult
+stage, and only adults reproduce. The models use a pre-breeding census, so
+the youngest class is age 1 and first-year survival is applied to
+fecundity, not to a class of its own.
 }
 \examples{
 # Single juvenile stage, fixed duration, no ramp
@@ -53,6 +67,8 @@ scen <- gen_scen(
   ramp   = FALSE
 )
 
+mat <- do_unroll(scen$fysurv, scen$jsurv, scen$asurv, scen$fec, scen$dur)
+
 # Two juvenile stages with survival ramp
 scen2 <- gen_scen(
   fysurv = 0.45,
@@ -61,6 +77,16 @@ scen2 <- gen_scen(
   fec    = 2.29,
   dur    = c(3, 4),
   ramp   = TRUE
+)
+
+# Variable age at maturity and a maximum age of 60
+scen3 <- gen_scen(
+  fysurv = 0.45,
+  jsurv  = 0.75,
+  asurv  = data.frame(mean = 0.96, old_age = 60, max_age = 60),
+  fec    = 1.5,
+  dur    = data.frame(dur = 9, min = 6, max = 13),
+  ramp   = FALSE
 )
 
 }

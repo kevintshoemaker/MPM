@@ -1,15 +1,18 @@
 Package: MPM
-Title: Functions for constructing and testing matrix population models 
+Title: Functions for Constructing and Testing Matrix Population Models
 Version: 0.0.0.9000
 Authors@R: 
     person("Kevin", "Shoemaker", , "kevintshoemaker@gmail.com", role = c("aut", "cre"))
-Description: Functions for building and testing matrix population models in R. Supports variable stage durations and survival ramps across juvenile stages.
+Description: Functions for building matrix population models from first-year,
+    juvenile and adult survival, fecundity and stage durations. Supports
+    variable stage durations, survival ramps within juvenile stages, and adult
+    senescence with a maximum age, and returns the population growth rate and
+    lifetime replacement rate without an eigen-decomposition.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
-Imports:
-    popbio
-Suggests: 
+Suggests:
+    popbio,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3

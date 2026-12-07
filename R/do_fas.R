@@ -1,19 +1,28 @@
 #' Construct a stage-based MPM using the "Flat Age-Within-Stage" (FAS) method (not recommended)
 #'
 #' Implements the "Flat Age-Within-Stage" (FAS) approximation, in which exactly
-#' `1/t` of each stage is assumed to transition each year regardless of
-#' lambda. This method is known to be incorrect in most cases and is included
-#' for comparison purposes only.
+#' `1/t` of the survivors of each juvenile stage are assumed to move to the
+#' next stage each year, where `t` is the stage duration. This treats every
+#' age within a stage as equally common, which is true only when juvenile
+#' survival equals lambda. The method is included for comparison purposes
+#' only, and the function warns on every call.
+#'
+#' @details
+#' Only the first column of `js`, `as` and `t` is used; a warning is issued
+#' if a survival ramp, variable durations, or `old_age` and `max_age` are
+#' supplied.
 #'
 #' @inheritParams init_input_check
 #'
-#' @return A square numeric stage-based matrix.
+#' @return A square numeric matrix with one class per juvenile stage and one
+#'   adult class, laid out as for [do_aas()].
 #'
 #' @section Warning:
-#' This method systematically overestimates population growth rates and
-#' **should not be used** for management or conservation applications. It is
-#' retained here for benchmarking against legacy analyses (e.g., the Gopher
-#' Tortoise SSA model).
+#' When juvenile survival is below lambda, as in most growing or stable
+#' populations of long-lived species, this method overestimates the
+#' population growth rate, often substantially. It **should not be used** for
+#' management or conservation applications. It is retained here for
+#' benchmarking against legacy analyses (e.g., the Gopher Tortoise SSA model).
 #' @references
 #' Kendall, B.E., Fujiwara, M., Diaz-Lopez, J., Schneider, S., Voigt, J. and Wiesner, S., 2019.
 #' Persistent problems in the construction of matrix population models.
@@ -25,7 +34,7 @@
 #' scen <- gen_scen(fysurv=0.45, jsurv=0.75, asurv=0.96, fec=1.5,
 #'                  dur=9, ramp=FALSE)
 #' mat <- do_fas(scen$fysurv, scen$jsurv, scen$asurv, scen$fec, scen$dur)
-#' popbio::lambda(mat)   # compare with do_aas()
+#' max(Re(eigen(mat)$values))   # lambda: 1.092, against 1.007 from do_aas()
 #'
 #' @export
 do_fas <- function(fys,js,as,f,t){

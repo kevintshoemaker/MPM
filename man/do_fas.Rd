@@ -7,50 +7,60 @@
 do_fas(fys, js, as, f, t)
 }
 \arguments{
-\item{fys}{Numeric scalar. First-year survival (age 0 to age 1).
-In a pre-breeding census model this is folded into the fertility term.}
+\item{fys}{Numeric scalar. First-year survival (birth to age 1). In a
+pre-breeding census model this is folded into the fertility term.}
 
-\item{js}{Data frame of juvenile survival rates, one row per juvenile
-stage. Either one column (\code{mean}) for constant survival, or two columns
-(\code{mean}, \code{min}) when a survival ramp is requested.}
+\item{js}{Data frame of annual juvenile survival rates, one row per
+juvenile stage. Either one column (\code{mean}) for constant survival, or two
+columns (\code{mean}, \code{min}) when a survival ramp is requested, where \code{min}
+is the survival at the start of the stage and \code{NA} means start from the
+survival of the previous stage.}
 
-\item{as}{Data frame of adult survival rates (only one row- final stage).
-Either one column (\code{mean}) or three columns
-(\code{mean}, \code{old_age}, \code{max_age}), with the latter two parameters for
-specifying senescence}
+\item{as}{Data frame of adult survival, with one row. Either one column
+(\code{mean}) or three columns (\code{mean}, \code{old_age}, \code{max_age}); the last two
+specify senescence and a maximum age.}
 
-\item{f}{Numeric scalar. Annual fecundity — female offspring produced per
-adult female per year. Does \strong{not} include first-year survival adjustment
-(that is handled via \code{fys}).}
+\item{f}{Numeric scalar. Annual fecundity: female offspring produced per
+adult female per year. Does \strong{not} include first-year survival (that is
+handled via \code{fys}); the fertility entries of the matrix are \code{f * fys}.}
 
-\item{t}{Data frame of stage durations, one row per juvenile stage. Either
-one column (\code{dur}) for fixed duration, or three columns (\code{dur}, \code{min},
-\code{max}) for variable durations, where \code{dur} is the mean. A fixed
-non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the two
-neighbouring integer durations.}
+\item{t}{Data frame of stage durations in years, one row per juvenile
+stage. Either one column (\code{dur}) for fixed duration, or three columns
+(\code{dur}, \code{min}, \code{max}) for variable durations, where \code{dur} is the mean. A
+fixed non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the
+two neighbouring integer durations.}
 }
 \value{
-A square numeric stage-based matrix.
+A square numeric matrix with one class per juvenile stage and one
+adult class, laid out as for \code{\link[=do_aas]{do_aas()}}.
 }
 \description{
 Implements the "Flat Age-Within-Stage" (FAS) approximation, in which exactly
-\code{1/t} of each stage is assumed to transition each year regardless of
-lambda. This method is known to be incorrect in most cases and is included
-for comparison purposes only.
+\code{1/t} of the survivors of each juvenile stage are assumed to move to the
+next stage each year, where \code{t} is the stage duration. This treats every
+age within a stage as equally common, which is true only when juvenile
+survival equals lambda. The method is included for comparison purposes
+only, and the function warns on every call.
+}
+\details{
+Only the first column of \code{js}, \code{as} and \code{t} is used; a warning is issued
+if a survival ramp, variable durations, or \code{old_age} and \code{max_age} are
+supplied.
 }
 \section{Warning}{
 
-This method systematically overestimates population growth rates and
-\strong{should not be used} for management or conservation applications. It is
-retained here for benchmarking against legacy analyses (e.g., the Gopher
-Tortoise SSA model).
+When juvenile survival is below lambda, as in most growing or stable
+populations of long-lived species, this method overestimates the
+population growth rate, often substantially. It \strong{should not be used} for
+management or conservation applications. It is retained here for
+benchmarking against legacy analyses (e.g., the Gopher Tortoise SSA model).
 }
 
 \examples{
 scen <- gen_scen(fysurv=0.45, jsurv=0.75, asurv=0.96, fec=1.5,
                  dur=9, ramp=FALSE)
 mat <- do_fas(scen$fysurv, scen$jsurv, scen$asurv, scen$fec, scen$dur)
-popbio::lambda(mat)   # compare with do_aas()
+max(Re(eigen(mat)$values))   # lambda: 1.092, against 1.007 from do_aas()
 
 }
 \references{

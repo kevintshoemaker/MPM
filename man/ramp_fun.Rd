@@ -4,42 +4,51 @@
 \alias{ramp_fun}
 \title{Generate a within-stage survival ramp}
 \usage{
-ramp_fun(sm, sa, sz, y, include_first = T, include_last = F)
+ramp_fun(sm, sa, sz, y, include_first = TRUE, include_last = FALSE)
 }
 \arguments{
 \item{sm}{Numeric scalar. Target \strong{mean} survival across the included
-years of the stage.}
+points.}
 
-\item{sa}{Numeric scalar. \strong{Starting} (minimum) survival value at the
-beginning of the stage.}
+\item{sa}{Numeric scalar. Survival at the \strong{start} of the curve.}
 
-\item{sz}{Numeric scalar. \strong{Ending} (maximum) survival value at the end
-of the stage (typically the minimum survival of the next stage).}
+\item{sz}{Numeric scalar. Survival at the \strong{end} of the curve. In
+\code{\link[=do_unroll]{do_unroll()}} this is the mean survival of the next stage.}
 
-\item{y}{Integer. Total number of years in the stage.}
+\item{y}{Integer. Number of points on the curve, counting both end points.}
 
-\item{include_first}{Logical. Whether to include the first year when
-computing and constraining the mean. Default \code{TRUE}.}
+\item{include_first}{Logical. Whether to include the first point in the
+mean and in the result. Default \code{TRUE}.}
 
-\item{include_last}{Logical. Whether to include the last year when
-computing and constraining the mean. Default \code{FALSE} (the last value
-belongs to the next stage).}
+\item{include_last}{Logical. Whether to include the last point in the mean
+and in the result. Default \code{FALSE}.}
 }
 \value{
-Numeric vector of length \code{sum(include_first, rep(TRUE, y-2), include_last)}
-giving annual survival rates for the included years of the stage.
+Numeric vector of annual survival rates: the \code{y} points of the
+curve without any excluded end point.
 }
 \description{
-Computes annual survival rates across the years of a single stage such
-that survival increases (or decreases) monotonically from a starting value
-to an ending value while matching a specified mean. The shape follows a
-scaled exponential curve whose curvature is found by one-dimensional
-optimization.
+Computes annual survival rates that increase (or decrease) monotonically
+from a starting value to an ending value while matching a specified mean.
+}
+\details{
+The curve has \code{y} points, \verb{i = 1, ..., y}:
+\code{s_i = sa + (sz - sa) (1 - exp(-k (i - 1))) / (1 - exp(-k (y - 1)))},
+so that \code{s_1 = sa} and \code{s_y = sz}. The curvature \code{k} is found by
+one-dimensional optimization (over -10 to 10) so that the mean of the
+included points equals \code{sm}; the mean is matched to about four decimal
+places. \code{sm} must lie between \code{sa} and \code{sz}, otherwise no such curve
+exists and the most strongly curved one is returned.
+
+The end points can be left out of both the mean and the returned vector.
+\code{\link[=do_unroll]{do_unroll()}} always leaves out the last point, which stands for the
+survival of the next stage, and leaves out the first point when the ramp
+starts from the survival of the previous stage.
 }
 \examples{
-# Survival ramp from 0.5 to 0.95 over 10 years, mean ~0.8
+# Nine years of survival rising from 0.5 toward 0.95, with mean 0.8
 r <- ramp_fun(sm=0.8, sa=0.5, sz=0.95, y=10)
 plot(r, type="l", ylab="Survival", xlab="Year within stage")
-mean(r)   # should be close to 0.8
+mean(r)   # 0.8
 
 }

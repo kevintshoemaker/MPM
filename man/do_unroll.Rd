@@ -7,27 +7,28 @@
 do_unroll(fys, js, as, f, t)
 }
 \arguments{
-\item{fys}{Numeric scalar. First-year survival (age 0 to age 1).
-In a pre-breeding census model this is folded into the fertility term.}
+\item{fys}{Numeric scalar. First-year survival (birth to age 1). In a
+pre-breeding census model this is folded into the fertility term.}
 
-\item{js}{Data frame of juvenile survival rates, one row per juvenile
-stage. Either one column (\code{mean}) for constant survival, or two columns
-(\code{mean}, \code{min}) when a survival ramp is requested.}
+\item{js}{Data frame of annual juvenile survival rates, one row per
+juvenile stage. Either one column (\code{mean}) for constant survival, or two
+columns (\code{mean}, \code{min}) when a survival ramp is requested, where \code{min}
+is the survival at the start of the stage and \code{NA} means start from the
+survival of the previous stage.}
 
-\item{as}{Data frame of adult survival rates (only one row- final stage).
-Either one column (\code{mean}) or three columns
-(\code{mean}, \code{old_age}, \code{max_age}), with the latter two parameters for
-specifying senescence}
+\item{as}{Data frame of adult survival, with one row. Either one column
+(\code{mean}) or three columns (\code{mean}, \code{old_age}, \code{max_age}); the last two
+specify senescence and a maximum age.}
 
-\item{f}{Numeric scalar. Annual fecundity — female offspring produced per
-adult female per year. Does \strong{not} include first-year survival adjustment
-(that is handled via \code{fys}).}
+\item{f}{Numeric scalar. Annual fecundity: female offspring produced per
+adult female per year. Does \strong{not} include first-year survival (that is
+handled via \code{fys}); the fertility entries of the matrix are \code{f * fys}.}
 
-\item{t}{Data frame of stage durations, one row per juvenile stage. Either
-one column (\code{dur}) for fixed duration, or three columns (\code{dur}, \code{min},
-\code{max}) for variable durations, where \code{dur} is the mean. A fixed
-non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the two
-neighbouring integer durations.}
+\item{t}{Data frame of stage durations in years, one row per juvenile
+stage. Either one column (\code{dur}) for fixed duration, or three columns
+(\code{dur}, \code{min}, \code{max}) for variable durations, where \code{dur} is the mean. A
+fixed non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the
+two neighbouring integer durations.}
 }
 \value{
 A square numeric age-based matrix of dimension
@@ -44,11 +45,16 @@ is generally the recommended method for modeling any age-structured
 population.
 }
 \details{
-\strong{Pre-breeding census model.} All fertility terms implicitly assume that
-the census occurs just before the breeding event, so the fertility
-row of the matrix is \code{f * fys} (fecundity × first-year survival). The
-matrix dimension equals \verb{sum(stage durations) + 1} (the \code{+1} is for the
-adult stage), or \code{max_age} when \code{as} specifies senescence.
+\strong{Pre-breeding census model.} The census occurs just before the breeding
+event, so the youngest class is age 1 and the fertility entries of the
+first row are \code{f * fys} (fecundity times first-year survival) for adults.
+Survival from each age to the next is on the subdiagonal.
+
+\strong{Matrix dimension.} Without senescence the matrix has
+\verb{sum(stage durations) + 1} classes: one per juvenile age, plus a single
+adult class with a self-loop equal to adult survival. When \code{as} specifies
+senescence the matrix has \code{max_age} classes, adults are followed by age,
+and the last class has no survival.
 
 \strong{Stage durations.} Each juvenile stage has a probability distribution of
 durations, and these are convolved across stages to give the fraction of

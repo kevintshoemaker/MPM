@@ -7,27 +7,28 @@
 init_input_check(fys, js, as, f, t)
 }
 \arguments{
-\item{fys}{Numeric scalar. First-year survival (age 0 to age 1).
-In a pre-breeding census model this is folded into the fertility term.}
+\item{fys}{Numeric scalar. First-year survival (birth to age 1). In a
+pre-breeding census model this is folded into the fertility term.}
 
-\item{js}{Data frame of juvenile survival rates, one row per juvenile
-stage. Either one column (\code{mean}) for constant survival, or two columns
-(\code{mean}, \code{min}) when a survival ramp is requested.}
+\item{js}{Data frame of annual juvenile survival rates, one row per
+juvenile stage. Either one column (\code{mean}) for constant survival, or two
+columns (\code{mean}, \code{min}) when a survival ramp is requested, where \code{min}
+is the survival at the start of the stage and \code{NA} means start from the
+survival of the previous stage.}
 
-\item{as}{Data frame of adult survival rates (only one row- final stage).
-Either one column (\code{mean}) or three columns
-(\code{mean}, \code{old_age}, \code{max_age}), with the latter two parameters for
-specifying senescence}
+\item{as}{Data frame of adult survival, with one row. Either one column
+(\code{mean}) or three columns (\code{mean}, \code{old_age}, \code{max_age}); the last two
+specify senescence and a maximum age.}
 
-\item{f}{Numeric scalar. Annual fecundity — female offspring produced per
-adult female per year. Does \strong{not} include first-year survival adjustment
-(that is handled via \code{fys}).}
+\item{f}{Numeric scalar. Annual fecundity: female offspring produced per
+adult female per year. Does \strong{not} include first-year survival (that is
+handled via \code{fys}); the fertility entries of the matrix are \code{f * fys}.}
 
-\item{t}{Data frame of stage durations, one row per juvenile stage. Either
-one column (\code{dur}) for fixed duration, or three columns (\code{dur}, \code{min},
-\code{max}) for variable durations, where \code{dur} is the mean. A fixed
-non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the two
-neighbouring integer durations.}
+\item{t}{Data frame of stage durations in years, one row per juvenile
+stage. Either one column (\code{dur}) for fixed duration, or three columns
+(\code{dur}, \code{min}, \code{max}) for variable durations, where \code{dur} is the mean. A
+fixed non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the
+two neighbouring integer durations.}
 }
 \value{
 Invisibly returns \code{NULL}. Called for its side-effect of stopping
@@ -35,6 +36,14 @@ with an informative error message if any input is invalid.
 }
 \description{
 Checks that all arguments passed to the main MPM functions are of the
-correct type and structure before any computation begins.
+correct type and structure before any computation begins: survival rates
+between 0 and 1, non-negative fecundity, positive stage durations with the
+mean inside the minimum and maximum, one row per juvenile stage in \code{js}
+and \code{t}, and, for senescence, whole-number \code{old_age <= max_age} with
+\code{max_age} beyond the last juvenile age.
+}
+\details{
+\code{\link[=gen_scen]{gen_scen()}} builds \code{js}, \code{as} and \code{t} in the required form from plain
+numbers.
 }
 \keyword{internal}

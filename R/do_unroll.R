@@ -10,11 +10,16 @@
 #' @inheritParams init_input_check
 #'
 #' @details
-#' **Pre-breeding census model.** All fertility terms implicitly assume that
-#' the census occurs just before the breeding event, so the fertility
-#' row of the matrix is `f * fys` (fecundity × first-year survival). The
-#' matrix dimension equals `sum(stage durations) + 1` (the `+1` is for the
-#' adult stage), or `max_age` when `as` specifies senescence.
+#' **Pre-breeding census model.** The census occurs just before the breeding
+#' event, so the youngest class is age 1 and the fertility entries of the
+#' first row are `f * fys` (fecundity times first-year survival) for adults.
+#' Survival from each age to the next is on the subdiagonal.
+#'
+#' **Matrix dimension.** Without senescence the matrix has
+#' `sum(stage durations) + 1` classes: one per juvenile age, plus a single
+#' adult class with a self-loop equal to adult survival. When `as` specifies
+#' senescence the matrix has `max_age` classes, adults are followed by age,
+#' and the last class has no survival.
 #'
 #' **Stage durations.** Each juvenile stage has a probability distribution of
 #' durations, and these are convolved across stages to give the fraction of

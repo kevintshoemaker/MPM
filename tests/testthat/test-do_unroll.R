@@ -20,6 +20,35 @@ test_that("FAS gives higher lambda than AAS in typical application", {
   expect_gt(lam_fas, lam_aas)
 })
 
+test_that("a ramp from first-year survival matches the mean juvenile survival", {
+  s = subdiag(unroll_sc(0.3, 0.85, 0.97, 1.75, 14, TRUE))
+  expect_equal(mean(s[1:14]), 0.85, tolerance=1e-4)
+  expect_true(all(diff(s[1:14])>0))
+  expect_gt(s[1], 0.3)
+})
+
+test_that("senescence lowers lambda", {
+  js = data.frame(mean=0.75,min=0.5); dur = data.frame(dur=9,min=6,max=13)
+  sen = unroll_sc(0.45, js, data.frame(mean=0.95,old_age=80,max_age=100), 1.29, dur, TRUE)
+  nosen = unroll_sc(0.45, js, 0.95, 1.29, dur, TRUE)
+  expect_equal(dim(sen), c(100,100))
+  expect_lt(lambda_mpm(sen), lambda_mpm(nosen))
+})
+
+test_that("a non-integer duration falls between its neighbours", {
+  for(as in list(0.96, data.frame(mean=0.96,old_age=80,max_age=100))){
+    lam = sapply(c(9,9.4,10), function(d) lambda_mpm(unroll_sc(0.45, 0.75, as, 1.5, d, FALSE)))
+    expect_true(lam[1] > lam[2] && lam[2] > lam[3])
+  }
+})
+
+test_that("variable duration with the same mean changes lambda only slightly", {
+  fixed = lambda_mpm(unroll_sc(0.45, 0.75, 0.96, 1.5, 9, FALSE))
+  vari = lambda_mpm(unroll_sc(0.45, 0.75, 0.96, 1.5, data.frame(dur=9,min=6,max=13), FALSE))
+  expect_equal(vari, fixed, tolerance=0.005)
+  expect_gt(vari, fixed)
+})
+
 test_that("a survival ramp starts at the first age of its own stage", {
   js = data.frame(mean=c(0.5,0.7,0.85),min=c(0.3,0.6,0.8))
   m = unroll_sc(0.45, js, 0.95, 2.29, c(2,4,3), FALSE)

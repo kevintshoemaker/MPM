@@ -4,13 +4,13 @@
 \alias{tilt}
 \title{Exponential tilting to match moments}
 \usage{
-tilt(T, target, th, tol = 1e-12, maxit = 200)
+tilt(X, target, th, tol = 1e-12, maxit = 200)
 }
 \arguments{
-\item{T}{Numeric matrix. One row per support point, one column per
+\item{X}{Numeric matrix. One row per support point, one column per
 constrained statistic.}
 
-\item{target}{Numeric vector. Required expectation of each column of \code{T}.}
+\item{target}{Numeric vector. Required expectation of each column of \code{X}.}
 
 \item{th}{Numeric vector. Starting value of \code{theta}.}
 
@@ -23,9 +23,10 @@ A list with \code{p} (the probabilities), \code{th} (the fitted \code{theta}) an
 \code{conv} (logical, whether the iteration converged).
 }
 \description{
-Internal helper. Finds the distribution \verb{p proportional to exp(T theta)} on a finite
-support whose expectations \code{E[T]} equal \code{target}, by damped Newton steps on
-the convex dual \verb{log sum exp(T theta) - theta . target}. This is the
-maximum-entropy distribution subject to those moment constraints.
+Internal helper. Finds the distribution \verb{p proportional to exp(X theta)}
+on a finite support whose expectations \code{E[X]} equal \code{target}, by damped
+Newton steps on the convex dual \verb{log sum exp(X theta) - theta . target}.
+This is the maximum-entropy distribution subject to those moment
+constraints.
 }
 \keyword{internal}

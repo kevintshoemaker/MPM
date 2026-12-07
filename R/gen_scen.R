@@ -1,32 +1,46 @@
 #' Build a scenario list for MPM functions
 #'
-#' A convenience wrapper that packages life-history parameters into a named
-#' list accepted by [do_aas()], [do_fas()], and [do_unroll()].
+#' A convenience wrapper that turns life-history parameters given as plain
+#' numbers into the data frames that [do_unroll()], [do_aas()] and [do_fas()]
+#' expect. The elements of the returned list are passed to those functions
+#' one by one, as in the examples.
 #'
-#' @param fysurv Numeric scalar. First-year survival probability.
-#' @param jsurv Either a numeric vector of mean juvenile survival rates (one
-#'   per stage) or a data frame with columns `mean` and optionally `min` when
-#'   a survival ramp is desired.
-#' @param asurv Either a numeric scalar (adult survival probability) or a data
-#'   frame with columns `mean`,`old_age` (age when senescence begins), and
-#'   `max_age` (maximum age attainable by this species). The current model
-#'   assumes that survival declines linearly to 0 beginning at the 'old_age'
-#'   threshold.
-#' @param fec Numeric scalar. Annual fecundity (female offspring per adult
-#'   female per year, excluding first-year survival). This function currently
-#'   assumes that the final (adult) stage is the only reproductive stage.
-#' @param dur Either a numeric vector of stage durations (one per juvenile
-#'   stage) or a data frame with columns `dur` (mean), `min`, and `max` for
-#'   variable stage durations and number of rows equal to the number of
-#'   juvenile stages. See [vari_dur()] for how the distribution of durations
-#'   is built.
-#' @param ramp Logical. If `TRUE`, juvenile survival increases monotonically
-#'   within each stage (a "ramp"), constrained to match the specified mean.
-#'   Only used when `jsurv` is supplied as a vector; if `jsurv` is already a
-#'   data frame this argument is ignored.
+#' @details
+#' The life cycle has one or more juvenile stages followed by a single adult
+#' stage, and only adults reproduce. The models use a pre-breeding census, so
+#' the youngest class is age 1 and first-year survival is applied to
+#' fecundity, not to a class of its own.
 #'
-#' @return A named list with elements `fysurv`, `jsurv`, `asurv`, `fec`,
-#'   and `dur`.
+#' @param fysurv Numeric scalar. First-year survival probability (birth to
+#'   age 1).
+#' @param jsurv Either a numeric vector of mean annual juvenile survival
+#'   rates (one per juvenile stage) or a data frame with one row per juvenile
+#'   stage and columns `mean` and, for a survival ramp, `min`: the survival at
+#'   the start of the stage, or `NA` to start from the survival of the
+#'   previous stage.
+#' @param asurv Either a numeric scalar (annual adult survival probability)
+#'   or a one-row data frame with columns `mean`, `old_age` (age when
+#'   senescence begins) and `max_age` (maximum age). Adult survival is `mean`
+#'   up to `old_age` and then declines linearly to 0 at `max_age`. Set
+#'   `old_age` equal to `max_age` for constant adult survival with a hard
+#'   maximum age. Only [do_unroll()] uses `old_age` and `max_age`.
+#' @param fec Numeric scalar. Annual fecundity: female offspring per adult
+#'   female per year, before first-year survival.
+#' @param dur Either a numeric vector of stage durations in years (one per
+#'   juvenile stage) or a data frame with one row per juvenile stage and
+#'   columns `dur` (mean), `min` and `max` for variable stage durations. See
+#'   [vari_dur()] for how the distribution of durations is built. Age at
+#'   first reproduction is `sum(dur) + 1`.
+#' @param ramp Logical. Only used when `jsurv` is a vector. If `TRUE`,
+#'   juvenile survival ramps within each stage, starting from the survival of
+#'   the previous stage (first-year survival for the first stage) and
+#'   matching the specified mean. If `jsurv` is a data frame this argument is
+#'   ignored: a ramp is used when the data frame has a `min` column.
+#'
+#' @return A named list with elements `fysurv` (numeric), `jsurv` (data
+#'   frame), `asurv` (data frame), `fec` (numeric) and `dur` (data frame),
+#'   corresponding to the arguments `fys`, `js`, `as`, `f` and `t` of
+#'   [do_unroll()], [do_aas()] and [do_fas()].
 #'
 #' @examples
 #' # Single juvenile stage, fixed duration, no ramp
@@ -39,6 +53,8 @@
 #'   ramp   = FALSE
 #' )
 #'
+#' mat <- do_unroll(scen$fysurv, scen$jsurv, scen$asurv, scen$fec, scen$dur)
+#'
 #' # Two juvenile stages with survival ramp
 #' scen2 <- gen_scen(
 #'   fysurv = 0.45,
@@ -47,6 +63,16 @@
 #'   fec    = 2.29,
 #'   dur    = c(3, 4),
 #'   ramp   = TRUE
+#' )
+#'
+#' # Variable age at maturity and a maximum age of 60
+#' scen3 <- gen_scen(
+#'   fysurv = 0.45,
+#'   jsurv  = 0.75,
+#'   asurv  = data.frame(mean = 0.96, old_age = 60, max_age = 60),
+#'   fec    = 1.5,
+#'   dur    = data.frame(dur = 9, min = 6, max = 13),
+#'   ramp   = FALSE
 #' )
 #'
 #' @export

@@ -2,14 +2,15 @@
 
 #' Exponential tilting to match moments
 #'
-#' Internal helper. Finds the distribution `p proportional to exp(T theta)` on a finite
-#' support whose expectations `E[T]` equal `target`, by damped Newton steps on
-#' the convex dual `log sum exp(T theta) - theta . target`. This is the
-#' maximum-entropy distribution subject to those moment constraints.
+#' Internal helper. Finds the distribution `p proportional to exp(X theta)`
+#' on a finite support whose expectations `E[X]` equal `target`, by damped
+#' Newton steps on the convex dual `log sum exp(X theta) - theta . target`.
+#' This is the maximum-entropy distribution subject to those moment
+#' constraints.
 #'
-#' @param T Numeric matrix. One row per support point, one column per
+#' @param X Numeric matrix. One row per support point, one column per
 #'   constrained statistic.
-#' @param target Numeric vector. Required expectation of each column of `T`.
+#' @param target Numeric vector. Required expectation of each column of `X`.
 #' @param th Numeric vector. Starting value of `theta`.
 #' @param tol Numeric scalar. Convergence tolerance on the Newton step.
 #' @param maxit Integer. Maximum number of Newton steps.
@@ -18,14 +19,14 @@
 #'   `conv` (logical, whether the iteration converged).
 #'
 #' @keywords internal
-tilt <- function(T,target,th,tol=1e-12,maxit=200){
-  prob = function(th){ s = drop(T%*%th); p = exp(s-max(s)); p/sum(p) }
-  dual = function(th){ s = drop(T%*%th); max(s) + log(sum(exp(s-max(s)))) - sum(th*target) }
+tilt <- function(X,target,th,tol=1e-12,maxit=200){
+  prob = function(th){ s = drop(X%*%th); p = exp(s-max(s)); p/sum(p) }
+  dual = function(th){ s = drop(X%*%th); max(s) + log(sum(exp(s-max(s)))) - sum(th*target) }
   conv = FALSE
   for(i in 1:maxit){
     p = prob(th)
-    mu = colSums(T*p)
-    H = crossprod(T*p,T) - tcrossprod(mu)   # covariance of T under p
+    mu = colSums(X*p)
+    H = crossprod(X*p,X) - tcrossprod(mu)   # covariance of X under p
     step = tryCatch(solve(H,mu-target), error=function(e) NULL)
     if(is.null(step)) break
     k = 1; f0 = dual(th)

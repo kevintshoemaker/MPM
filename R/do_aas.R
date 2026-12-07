@@ -1,13 +1,15 @@
-#' Compute stage transition probabilities using the
-#' “asymptotic age-within-stage structure” (AAS) method of
-#' Kendall et al. (2019)
+# AAS method ---------------------------------
+
+#' AAS transition fraction
 #'
-#' Internal helper. Computes `gamma` (the fraction of survivors that
-#' transition out of a stage) using the 'AAS' method of Kendall et al. (2019).
+#' Internal helper. Computes `gamma`, the fraction of the survivors of a stage
+#' that move on to the next stage each year, under the asymptotic
+#' age-within-stage (AAS) method of Kendall et al. (2019):
+#' `gamma = x^(t-1) (1 - x) / (1 - x^t)`, where `x = s / lambda`. When
+#' `x = 1` the limit `1/t` is returned.
 #'
 #' @param s Numeric scalar. Survival rate for the focal stage.
-#' @param l Numeric scalar. Current estimate of the population growth rate
-#'   (lambda).
+#' @param l Numeric scalar. Population growth rate (lambda).
 #' @param t Numeric scalar. Duration of the focal stage (years).
 #'
 #' @return Numeric scalar. The fraction of survivors that transition to the
@@ -57,14 +59,18 @@ lambda_aas <- function(ss,a,F,tt,tol=1e-13,maxit=100){
   lam
 }
 
-#' Stage transition sub-diagonal entries (AAS method)
+#' Matrix entries for one juvenile stage (AAS method)
+#'
+#' Internal helper. Splits the survival of a stage into the probability of
+#' surviving and staying in the stage and the probability of surviving and
+#' moving to the next stage.
 #'
 #' @param s Numeric scalar. Survival of the focal stage.
-#' @param l Numeric scalar. Current lambda estimate.
-#' @param t Numeric scalar. Duration of the focal stage.
+#' @param l Numeric scalar. Population growth rate (lambda).
+#' @param t Numeric scalar. Duration of the focal stage (years).
 #'
-#' @return Numeric vector of length 2: `c(stay, transition)` probabilities
-#'   (both multiplied by `s`).
+#' @return Numeric vector of length 2: `c(stay, transition)`, equal to
+#'   `c(s * (1 - gamma), s * gamma)`.
 #'
 #' @keywords internal
 thistrans_aas <- function(s,l,t){
@@ -72,23 +78,34 @@ thistrans_aas <- function(s,l,t){
   c(s*(1-gam),s*gam)    # allocate the transitions
 }
 
-#' Construct a stage-based MPM using the “asymptotic age-within-stage structure” (AAS) method of
-#' Kendall et al. (2019)
+#' Construct a stage-based MPM using the asymptotic age-within-stage (AAS) method
 #'
-#' Builds a stage-structured population matrix using the “asymptotic age-within-stage structure” (AAS) method of
-#' Kendall et al. (2019). Lambda is obtained exactly, as the root of the
-#' Euler-Lotka equation `lambda^N (lambda - a) = f fys prod(s_g^t_g)`, where
-#' `s_g` and `t_g` are the survival and duration of juvenile stage `g`,
-#' `N = sum(t_g)` and `a` is adult survival; the matrix is then built once.
+#' Builds a stage-structured population matrix, with one class per juvenile
+#' stage and one adult class, using the "asymptotic age-within-stage
+#' structure" (AAS) method of Kendall et al. (2019). The fraction of each
+#' juvenile stage that moves on each year depends on lambda, so lambda is
+#' found first, exactly, and the matrix is then built once.
+#'
+#' @details
+#' Lambda is the root of the Euler-Lotka equation
+#' `lambda^N (lambda - a) = f fys prod(s_g^t_g)`, where `s_g` and `t_g` are
+#' the survival and duration of juvenile stage `g`, `N = sum(t_g)` and `a` is
+#' adult survival. For fixed stage durations and constant survival within
+#' stages this is the same lambda that [do_unroll()] gives.
+#'
 #' The method assumes constant survival within each stage, exact (fixed)
-#' stage durations and no senescence; a warning is issued if variable
-#' durations, a survival ramp, or `old_age` and `max_age` are supplied.
+#' stage durations and no senescence. If `js` has a `min` column, `t` has
+#' `min` and `max` columns, or `as` has `old_age` and `max_age`, only the
+#' first column of each is used and a warning is issued.
 #'
 #' @inheritParams init_input_check
 #'
-#' @return A square numeric matrix of dimension `(number of stages) x
-#'   (number of stages)`. The dominant eigenvalue of this matrix equals the
-#'   asymptotic population growth rate lambda.
+#' @return A square numeric matrix with one class per juvenile stage and one
+#'   adult class. The column of a juvenile stage holds the probability of
+#'   surviving and staying in the stage (on the diagonal) and of surviving
+#'   and moving to the next stage (below the diagonal). The last column holds
+#'   fertility `f * fys` in the first row and adult survival on the diagonal.
+#'   The dominant eigenvalue of the matrix is lambda.
 #'
 #' @references
 #' Kendall, B.E., Fujiwara, M., Diaz-Lopez, J., Schneider, S., Voigt, J. and Wiesner, S., 2019.
@@ -101,7 +118,8 @@ thistrans_aas <- function(s,l,t){
 #' scen <- gen_scen(fysurv=0.45, jsurv=0.75, asurv=0.96, fec=1.5,
 #'                  dur=9, ramp=FALSE)
 #' mat <- do_aas(scen$fysurv, scen$jsurv, scen$asurv, scen$fec, scen$dur)
-#' popbio::lambda(mat)
+#' mat
+#' max(Re(eigen(mat)$values))   # lambda
 #'
 #' @export
 do_aas <- function(fys,js,as,f,t){
@@ -115,32 +133,3 @@ do_aas <- function(fys,js,as,f,t){
   if(ncol(as)>1) warning("this method does not support senescence or a maximum age. Only first column of input 'as' was used in this analysis")
   m0
 }
-
-#' Iterative AAS solver (superseded)
-#'
-#' Internal. The original fixed-point loop behind [do_aas()], kept for tests
-#' only. Stops at a change in lambda of `tol` or after `maxit` passes, with a
-#' warning if it has not converged.
-#'
-#' @inheritParams init_input_check
-#' @param tol Numeric scalar. Convergence tolerance on lambda.
-#' @param maxit Integer. Maximum number of passes.
-#'
-#' @return A square numeric stage-based matrix.
-#'
-#' @keywords internal
-do_aas_iter <- function(fys,js,as,f,t,tol=1e-6,maxit=1000){
-  init_input_check(fys,js,as,f,t)
-  ss = c(js[[1]],as$mean)
-  n=length(ss); m0 <- matrix(0,n,n) ; m0[n,n] <- ss[n] ;  m0[1,n] <- f*fys
-  dif=Inf ; i=0
-  while(dif>tol && i<maxit){
-    l = popbio::lambda(m0)
-    for(g in 1:(n-1)) m0[g:(g+1),g] = thistrans_aas(ss[g],l,t[[1]][g])
-    dif = abs(popbio::lambda(m0) - l)
-    i = i+1
-  }
-  if(dif>tol) warning("do_aas_iter() did not converge in ", maxit, " iterations")
-  m0
-}
-

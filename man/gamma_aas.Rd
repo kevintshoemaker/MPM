@@ -2,17 +2,14 @@
 % Please edit documentation in R/do_aas.R
 \name{gamma_aas}
 \alias{gamma_aas}
-\title{Compute stage transition probabilities using the
-“asymptotic age-within-stage structure” (AAS) method of
-Kendall et al. (2019)}
+\title{AAS transition fraction}
 \usage{
 gamma_aas(s, l, t)
 }
 \arguments{
 \item{s}{Numeric scalar. Survival rate for the focal stage.}
 
-\item{l}{Numeric scalar. Current estimate of the population growth rate
-(lambda).}
+\item{l}{Numeric scalar. Population growth rate (lambda).}
 
 \item{t}{Numeric scalar. Duration of the focal stage (years).}
 }
@@ -21,8 +18,11 @@ Numeric scalar. The fraction of survivors that transition to the
 next stage.
 }
 \description{
-Internal helper. Computes \code{gamma} (the fraction of survivors that
-transition out of a stage) using the 'AAS' method of Kendall et al. (2019).
+Internal helper. Computes \code{gamma}, the fraction of the survivors of a stage
+that move on to the next stage each year, under the asymptotic
+age-within-stage (AAS) method of Kendall et al. (2019):
+\code{gamma = x^(t-1) (1 - x) / (1 - x^t)}, where \code{x = s / lambda}. When
+\code{x = 1} the limit \code{1/t} is returned.
 }
 \references{
 Kendall, B.E., Fujiwara, M., Diaz-Lopez, J., Schneider, S., Voigt, J. and Wiesner, S., 2019.

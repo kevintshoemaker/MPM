@@ -2,53 +2,67 @@
 % Please edit documentation in R/do_aas.R
 \name{do_aas}
 \alias{do_aas}
-\title{Construct a stage-based MPM using the “asymptotic age-within-stage structure” (AAS) method of
-Kendall et al. (2019)}
+\title{Construct a stage-based MPM using the asymptotic age-within-stage (AAS) method}
 \usage{
 do_aas(fys, js, as, f, t)
 }
 \arguments{
-\item{fys}{Numeric scalar. First-year survival (age 0 to age 1).
-In a pre-breeding census model this is folded into the fertility term.}
+\item{fys}{Numeric scalar. First-year survival (birth to age 1). In a
+pre-breeding census model this is folded into the fertility term.}
 
-\item{js}{Data frame of juvenile survival rates, one row per juvenile
-stage. Either one column (\code{mean}) for constant survival, or two columns
-(\code{mean}, \code{min}) when a survival ramp is requested.}
+\item{js}{Data frame of annual juvenile survival rates, one row per
+juvenile stage. Either one column (\code{mean}) for constant survival, or two
+columns (\code{mean}, \code{min}) when a survival ramp is requested, where \code{min}
+is the survival at the start of the stage and \code{NA} means start from the
+survival of the previous stage.}
 
-\item{as}{Data frame of adult survival rates (only one row- final stage).
-Either one column (\code{mean}) or three columns
-(\code{mean}, \code{old_age}, \code{max_age}), with the latter two parameters for
-specifying senescence}
+\item{as}{Data frame of adult survival, with one row. Either one column
+(\code{mean}) or three columns (\code{mean}, \code{old_age}, \code{max_age}); the last two
+specify senescence and a maximum age.}
 
-\item{f}{Numeric scalar. Annual fecundity — female offspring produced per
-adult female per year. Does \strong{not} include first-year survival adjustment
-(that is handled via \code{fys}).}
+\item{f}{Numeric scalar. Annual fecundity: female offspring produced per
+adult female per year. Does \strong{not} include first-year survival (that is
+handled via \code{fys}); the fertility entries of the matrix are \code{f * fys}.}
 
-\item{t}{Data frame of stage durations, one row per juvenile stage. Either
-one column (\code{dur}) for fixed duration, or three columns (\code{dur}, \code{min},
-\code{max}) for variable durations, where \code{dur} is the mean. A fixed
-non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the two
-neighbouring integer durations.}
+\item{t}{Data frame of stage durations in years, one row per juvenile
+stage. Either one column (\code{dur}) for fixed duration, or three columns
+(\code{dur}, \code{min}, \code{max}) for variable durations, where \code{dur} is the mean. A
+fixed non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the
+two neighbouring integer durations.}
 }
 \value{
-A square numeric matrix of dimension \verb{(number of stages) x (number of stages)}. The dominant eigenvalue of this matrix equals the
-asymptotic population growth rate lambda.
+A square numeric matrix with one class per juvenile stage and one
+adult class. The column of a juvenile stage holds the probability of
+surviving and staying in the stage (on the diagonal) and of surviving
+and moving to the next stage (below the diagonal). The last column holds
+fertility \code{f * fys} in the first row and adult survival on the diagonal.
+The dominant eigenvalue of the matrix is lambda.
 }
 \description{
-Builds a stage-structured population matrix using the “asymptotic age-within-stage structure” (AAS) method of
-Kendall et al. (2019). Lambda is obtained exactly, as the root of the
-Euler-Lotka equation \verb{lambda^N (lambda - a) = f fys prod(s_g^t_g)}, where
-\code{s_g} and \code{t_g} are the survival and duration of juvenile stage \code{g},
-\code{N = sum(t_g)} and \code{a} is adult survival; the matrix is then built once.
+Builds a stage-structured population matrix, with one class per juvenile
+stage and one adult class, using the "asymptotic age-within-stage
+structure" (AAS) method of Kendall et al. (2019). The fraction of each
+juvenile stage that moves on each year depends on lambda, so lambda is
+found first, exactly, and the matrix is then built once.
+}
+\details{
+Lambda is the root of the Euler-Lotka equation
+\verb{lambda^N (lambda - a) = f fys prod(s_g^t_g)}, where \code{s_g} and \code{t_g} are
+the survival and duration of juvenile stage \code{g}, \code{N = sum(t_g)} and \code{a} is
+adult survival. For fixed stage durations and constant survival within
+stages this is the same lambda that \code{\link[=do_unroll]{do_unroll()}} gives.
+
 The method assumes constant survival within each stage, exact (fixed)
-stage durations and no senescence; a warning is issued if variable
-durations, a survival ramp, or \code{old_age} and \code{max_age} are supplied.
+stage durations and no senescence. If \code{js} has a \code{min} column, \code{t} has
+\code{min} and \code{max} columns, or \code{as} has \code{old_age} and \code{max_age}, only the
+first column of each is used and a warning is issued.
 }
 \examples{
 scen <- gen_scen(fysurv=0.45, jsurv=0.75, asurv=0.96, fec=1.5,
                  dur=9, ramp=FALSE)
 mat <- do_aas(scen$fysurv, scen$jsurv, scen$asurv, scen$fec, scen$dur)
-popbio::lambda(mat)
+mat
+max(Re(eigen(mat)$values))   # lambda
 
 }
 \references{
