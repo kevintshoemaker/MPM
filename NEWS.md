@@ -20,6 +20,9 @@
   list with one element per juvenile stage, each a single number or a data 
   frame with columns `dur` and `prob`, such as the output of `vari_dur()`. 
   `do_aas()` and `do_fas()` use its mean.
+* New `sens_mpm()` returns the sensitivity and elasticity of lambda to each 
+  life-history input: first-year, juvenile and adult survival, fecundity, and 
+  the duration of each juvenile stage.
 * Fecundity can change with age in `do_unroll()`: `f` (`fec` in `gen_scen()`) 
   can be a data frame with columns `age` and `fec`, interpolated linearly 
   between the listed ages and constant beyond them.
