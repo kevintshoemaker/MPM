@@ -1,3 +1,17 @@
+# MPM (development version)
+
+* `do_aas()` now solves for lambda exactly, as the root of the Euler-Lotka 
+  equation, instead of iterating to a tolerance of 1e-6. Matrix entries change 
+  by up to about 1e-6 where the old loop converged. Inputs on which the old 
+  loop oscillated or hung (long juvenile stage with juvenile survival above 
+  adult survival) now return the correct matrix.
+* `do_aas()`: the transition fraction when juvenile survival equals lambda is 
+  now `1/t` (the correct limit) rather than 0.5.
+* `do_aas()` and `do_fas()` now warn when `old_age` and `max_age` are supplied, 
+  since both methods ignore them.
+* `do_unroll()` no longer errors when there is more than one juvenile stage 
+  (R >= 4.2).
+
 # mpmR 0.2.0
 
 * Reimagined `do_unroll()` to allow survival ramp to start at the previous 

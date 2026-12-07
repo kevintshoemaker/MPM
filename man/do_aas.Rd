@@ -34,10 +34,13 @@ asymptotic population growth rate lambda.
 }
 \description{
 Builds a stage-structured population matrix using the “asymptotic age-within-stage structure” (AAS) method of
-Kendall et al. (2019). Lambda is solved iteratively. The method
-assumes constant survival within each stage and exact (fixed) stage
-durations; a warning is issued if variable durations or a survival ramp
-are supplied.
+Kendall et al. (2019). Lambda is obtained exactly, as the root of the
+Euler-Lotka equation \verb{lambda^N (lambda - a) = f fys prod(s_g^t_g)}, where
+\code{s_g} and \code{t_g} are the survival and duration of juvenile stage \code{g},
+\code{N = sum(t_g)} and \code{a} is adult survival; the matrix is then built once.
+The method assumes constant survival within each stage, exact (fixed)
+stage durations and no senescence; a warning is issued if variable
+durations, a survival ramp, or \code{old_age} and \code{max_age} are supplied.
 }
 \examples{
 scen <- gen_scen(fysurv=0.45, jsurv=0.75, asurv=0.96, fec=1.5,

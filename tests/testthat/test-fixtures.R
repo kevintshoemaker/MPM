@@ -5,7 +5,8 @@ tol = 1e-12
 
 test_that("scenario matrices match the fixtures", {
   fx = readRDS(fixture_path("scenarios.rds"))
-  funs = list(do_unroll=do_unroll, do_aas=do_aas, do_fas=do_fas)
+  # do_aas fixtures came from the old loop, now do_aas_iter(); do_aas() is compared in test-do_aas.R
+  funs = list(do_unroll=do_unroll, do_aas=do_aas_iter, do_fas=do_fas)
   for(fn in names(funs)) for(sn in names(fx$scens)){
     old = fx$res[[fn]][[sn]]
     if(!is.matrix(old$mat)) next
