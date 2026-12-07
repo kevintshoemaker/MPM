@@ -1,5 +1,10 @@
 # MPM (development version)
 
+* New `lambda_mpm()` returns lambda for a `do_unroll()` matrix by solving the 
+  Euler-Lotka equation directly, without an eigen-decomposition (about 50 
+  times faster than `popbio::lambda()` on a 120 x 120 matrix).
+* New `r0_mpm()` returns lifetime replacement (R0) for a `do_unroll()` matrix.
+
 * `do_aas()` now solves for lambda exactly, as the root of the Euler-Lotka 
   equation, instead of iterating to a tolerance of 1e-6. Matrix entries change 
   by up to about 1e-6 where the old loop converged. Inputs on which the old 
