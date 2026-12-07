@@ -24,11 +24,18 @@ specify senescence and a maximum age.}
 adult female per year. Does \strong{not} include first-year survival (that is
 handled via \code{fys}); the fertility entries of the matrix are \code{f * fys}.}
 
-\item{t}{Data frame of stage durations in years, one row per juvenile
-stage. Either one column (\code{dur}) for fixed duration, or three columns
-(\code{dur}, \code{min}, \code{max}) for variable durations, where \code{dur} is the mean. A
-fixed non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the
-two neighbouring integer durations.}
+\item{t}{Stage durations in years. Usually a data frame with one row per
+juvenile stage: either one column (\code{dur}) for fixed duration, or three
+columns (\code{dur}, \code{min}, \code{max}) for variable durations, where \code{dur} is the
+mean, with an optional fourth column (\code{sd}) for the standard deviation
+(\code{NA} for the default; see \code{\link[=vari_dur]{vari_dur()}}). A fixed non-integer duration
+is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the two neighbouring integer
+durations. To give the distribution of durations directly, \code{t} can
+instead be a list with one element per juvenile stage, each either a
+single number (fixed duration) or a data frame with columns \code{dur} (whole
+numbers of years) and \code{prob} (their probabilities, summing to 1), such
+as the output of \code{\link[=vari_dur]{vari_dur()}}. With one juvenile stage the data frame
+can be passed without wrapping it in a list.}
 }
 \value{
 A square numeric matrix with one class per juvenile stage and one
@@ -53,9 +60,9 @@ adult survival. For fixed stage durations and constant survival within
 stages this is the same lambda that \code{\link[=do_unroll]{do_unroll()}} gives.
 
 The method assumes constant survival within each stage, exact (fixed)
-stage durations and no senescence. If \code{js} has a \code{min} column, \code{t} has
-\code{min} and \code{max} columns, or \code{as} has \code{old_age} and \code{max_age}, only the
-first column of each is used and a warning is issued.
+stage durations and no senescence. If \code{js} has a \code{min} column, \code{t}
+describes variable durations, or \code{as} has \code{old_age} and \code{max_age}, only
+the mean survival and mean durations are used and a warning is issued.
 }
 \examples{
 scen <- gen_scen(fysurv=0.45, jsurv=0.75, asurv=0.96, fec=1.5,

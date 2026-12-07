@@ -8,6 +8,16 @@
 * New `r0_mpm()` returns lifetime replacement (R0) for a `do_unroll()` matrix.
 * `vari_dur()` gains `sdd`, the standard deviation of stage duration. The 
   default is unchanged (one fifth of the range).
+* The stage-duration argument (`t` of the `do_*()` functions, `dur` of 
+  `gen_scen()`) accepts an optional fourth column `sd`, the standard deviation 
+  of a variable duration.
+* The distribution of a stage duration can be given directly: `t` can be a 
+  list with one element per juvenile stage, each a single number or a data 
+  frame with columns `dur` and `prob`, such as the output of `vari_dur()`. 
+  `do_aas()` and `do_fas()` use its mean.
+* The warning about an unattainable standard deviation is now shown once per 
+  session for each distinct case, so a loop over many scenarios is not 
+  flooded. `options(MPM.warn_once = FALSE)` restores a warning on every call.
 
 ## Changes that affect results
 

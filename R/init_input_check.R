@@ -20,11 +20,18 @@
 #' @param f Numeric scalar. Annual fecundity: female offspring produced per
 #'   adult female per year. Does **not** include first-year survival (that is
 #'   handled via `fys`); the fertility entries of the matrix are `f * fys`.
-#' @param t Data frame of stage durations in years, one row per juvenile
-#'   stage. Either one column (`dur`) for fixed duration, or three columns
-#'   (`dur`, `min`, `max`) for variable durations, where `dur` is the mean. A
-#'   fixed non-integer duration is treated by [do_unroll()] as a mix of the
-#'   two neighbouring integer durations.
+#' @param t Stage durations in years. Usually a data frame with one row per
+#'   juvenile stage: either one column (`dur`) for fixed duration, or three
+#'   columns (`dur`, `min`, `max`) for variable durations, where `dur` is the
+#'   mean, with an optional fourth column (`sd`) for the standard deviation
+#'   (`NA` for the default; see [vari_dur()]). A fixed non-integer duration
+#'   is treated by [do_unroll()] as a mix of the two neighbouring integer
+#'   durations. To give the distribution of durations directly, `t` can
+#'   instead be a list with one element per juvenile stage, each either a
+#'   single number (fixed duration) or a data frame with columns `dur` (whole
+#'   numbers of years) and `prob` (their probabilities, summing to 1), such
+#'   as the output of [vari_dur()]. With one juvenile stage the data frame
+#'   can be passed without wrapping it in a list.
 #'
 #' @details
 #' [gen_scen()] builds `js`, `as` and `t` in the required form from plain
@@ -73,29 +80,60 @@ init_input_check <- function(fys,js,as,f,t){
   if (is.na(f) || f<0){
     stop("fecundity must not be negative")
   }
-  if (!is.data.frame(t)) {
-    stop("Argument 't' must be a data frame")
-  }
-  if (!all(sapply(t,is.numeric))){
-    stop("All columns of data frame 't' must be numeric")
-  }
-  if (!ncol(t)%in%c(1,3)){
-    stop("Data frame 't' must have either 1 column or 3 columns (mean, min, and max duration)")
-  }
-  if (nrow(t)!=nrow(js)){
-    stop("Data frames 'js' and 't' must have one row per juvenile stage")
-  }
-  if (anyNA(t) || any(t[[1]]<=0)){
-    stop("stage durations must be positive")
-  }
-  if (ncol(t)==3 && any(t[[2]]>t[[1]] | t[[1]]>t[[3]])){
-    stop("mean stage duration must lie between the minimum and maximum duration")
+  if (is.data.frame(t) && "prob"%in%names(t)) t = list(t)
+  if (is.data.frame(t)) {
+    if (ncol(t)==4 && all(is.na(t[[4]]))) t = t[1:3]
+    if (!all(sapply(t,is.numeric))){
+      stop("All columns of data frame 't' must be numeric")
+    }
+    if (!ncol(t)%in%c(1,3,4)){
+      stop("Data frame 't' must have either 1 column or 3 columns (mean, min, and max duration), with an optional 4th (standard deviation)")
+    }
+    if (nrow(t)!=nrow(js)){
+      stop("Data frames 'js' and 't' must have one row per juvenile stage")
+    }
+    if (anyNA(t[seq_len(min(ncol(t),3))]) || any(t[[1]]<=0)){
+      stop("stage durations must be positive")
+    }
+    if (ncol(t)>=3 && any(t[[2]]>t[[1]] | t[[1]]>t[[3]])){
+      stop("mean stage duration must lie between the minimum and maximum duration")
+    }
+    if (ncol(t)==4 && any(t[[4]]<0, na.rm=TRUE)){
+      stop("the standard deviation of a stage duration must not be negative (NA for the default)")
+    }
+    tmax = sum(ceiling(t[[min(ncol(t),3)]]))
+  } else if (is.list(t)) {
+    if (length(t)!=nrow(js)){
+      stop("'t' must have one element per juvenile stage (one row of 'js')")
+    }
+    tmax = 0
+    for (x in t) {
+      if (is.data.frame(x)) {
+        if (!all(c("dur","prob")%in%names(x)) || !is.numeric(x$dur) || !is.numeric(x$prob) || nrow(x)==0 || anyNA(x$dur) || anyNA(x$prob)){
+          stop("a stage duration distribution must be a data frame with numeric columns 'dur' and 'prob'")
+        }
+        if (any(x$dur<1 | x$dur%%1!=0) || anyDuplicated(x$dur)){
+          stop("the durations in a stage duration distribution must be distinct whole numbers of at least 1")
+        }
+        if (any(x$prob<0) || abs(sum(x$prob)-1)>1e-6){
+          stop("the probabilities in a stage duration distribution must be non-negative and sum to 1")
+        }
+        tmax = tmax + max(x$dur[x$prob>0])
+      } else {
+        if (!is.numeric(x) || length(x)!=1 || is.na(x) || x<=0){
+          stop("each element of 't' must be a positive number or a data frame with columns 'dur' and 'prob'")
+        }
+        tmax = tmax + ceiling(x)
+      }
+    }
+  } else {
+    stop("Argument 't' must be a data frame, or a list with one element per juvenile stage")
   }
   if (ncol(as)==3){
     if (anyNA(as) || as$old_age%%1!=0 || as$max_age%%1!=0 || as$old_age>as$max_age){
       stop("'old_age' and 'max_age' must be whole numbers with old_age <= max_age")
     }
-    if (as$max_age<=sum(ceiling(t[[ncol(t)]]))){
+    if (as$max_age<=tmax){
       stop("'max_age' must be greater than the total duration of the juvenile stages")
     }
   }

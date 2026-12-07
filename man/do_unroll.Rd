@@ -24,11 +24,18 @@ specify senescence and a maximum age.}
 adult female per year. Does \strong{not} include first-year survival (that is
 handled via \code{fys}); the fertility entries of the matrix are \code{f * fys}.}
 
-\item{t}{Data frame of stage durations in years, one row per juvenile
-stage. Either one column (\code{dur}) for fixed duration, or three columns
-(\code{dur}, \code{min}, \code{max}) for variable durations, where \code{dur} is the mean. A
-fixed non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the
-two neighbouring integer durations.}
+\item{t}{Stage durations in years. Usually a data frame with one row per
+juvenile stage: either one column (\code{dur}) for fixed duration, or three
+columns (\code{dur}, \code{min}, \code{max}) for variable durations, where \code{dur} is the
+mean, with an optional fourth column (\code{sd}) for the standard deviation
+(\code{NA} for the default; see \code{\link[=vari_dur]{vari_dur()}}). A fixed non-integer duration
+is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the two neighbouring integer
+durations. To give the distribution of durations directly, \code{t} can
+instead be a list with one element per juvenile stage, each either a
+single number (fixed duration) or a data frame with columns \code{dur} (whole
+numbers of years) and \code{prob} (their probabilities, summing to 1), such
+as the output of \code{\link[=vari_dur]{vari_dur()}}. With one juvenile stage the data frame
+can be passed without wrapping it in a list.}
 }
 \value{
 A square numeric age-based matrix of dimension
@@ -60,10 +67,12 @@ and the last class has no survival.
 durations, and these are convolved across stages to give the fraction of
 each age class in each stage. A fixed integer duration is a single value.
 A fixed non-integer duration is split between the two neighbouring
-integers so that the mean is matched. When \code{t} has three columns (\code{dur},
-\code{min}, \code{max}), the distribution is the maximum-entropy distribution
-returned by \code{\link[=vari_dur]{vari_dur()}}. With variable durations the matrix dimension is
-\verb{sum(maximum durations) + 1}.
+integers so that the mean is matched. When \code{t} has columns \code{dur}, \code{min}
+and \code{max}, the distribution is the maximum-entropy distribution returned
+by \code{\link[=vari_dur]{vari_dur()}}, with the standard deviation taken from a fourth column
+\code{sd} if there is one. A distribution can also be given directly, as a data
+frame with columns \code{dur} and \code{prob}; see the examples. With variable
+durations the matrix dimension is \verb{sum(maximum durations) + 1}.
 
 \strong{Survival ramp.} When \code{js} has a \code{min} column, annual survival within
 each stage follows a monotonically increasing or decreasing curve
@@ -102,6 +111,14 @@ scen7 <- gen_scen(
 mat7 <- do_unroll(scen7$fysurv, scen7$jsurv, scen7$asurv,
                   scen7$fec, scen7$dur)
 lambda_mpm(mat7)
+
+# The same, with a wider spread of durations (standard deviation 2.5)
+dur_sd <- data.frame(dur=9, min=6, max=13, sd=2.5)
+lambda_mpm(do_unroll(scen7$fysurv, scen7$jsurv, scen7$asurv, scen7$fec, dur_sd))
+
+# A duration distribution given directly: one table per juvenile stage
+dur_tab <- list(data.frame(dur=7:10, prob=c(0.1, 0.4, 0.3, 0.2)))
+lambda_mpm(do_unroll(scen7$fysurv, scen7$jsurv, scen7$asurv, scen7$fec, dur_tab))
 
 }
 \references{

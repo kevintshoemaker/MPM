@@ -68,7 +68,7 @@ lambda_mpm(mat2)
 | `jsurv` | annual juvenile survival, one value per juvenile stage; or a data frame with `mean` and `min` for a survival ramp |
 | `asurv` | annual adult survival; or a data frame with `mean`, `old_age` and `max_age` for senescence and a maximum age |
 | `fec` | female offspring per adult female per year, before first-year survival |
-| `dur` | duration of each juvenile stage in years; or a data frame with `dur` (mean), `min` and `max` for variable durations |
+| `dur` | duration of each juvenile stage in years; or a data frame with `dur` (mean), `min`, `max` and optionally `sd` for variable durations; or a list with one `dur`/`prob` table per stage to give the distribution directly |
 | `ramp` | when `jsurv` is a plain vector, whether survival ramps up within each stage |
 
 Age at first reproduction is `sum(dur) + 1`.

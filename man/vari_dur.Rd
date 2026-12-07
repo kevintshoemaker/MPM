@@ -36,10 +36,15 @@ Not every combination of mean and standard deviation is attainable by a
 unimodal distribution on the given range: for example, a mean equal to the
 minimum is only possible if the duration is always the minimum. In such
 cases the mean is kept, the closest attainable standard deviation is used,
-and a warning is issued.
+and a warning is issued. Each such warning is shown once per session; set
+\code{options(MPM.warn_once = FALSE)} to see it on every call.
 
 With only two possible durations the distribution is fixed by the mean,
 and \code{sdd} is ignored.
+
+The result can be passed to \code{\link[=do_unroll]{do_unroll()}} as the duration of a stage, for
+example \code{t = list(vari_dur(9, 5, 12, sdd = 2))}, and so can any other data
+frame with columns \code{dur} and \code{prob}.
 }
 \examples{
 d <- vari_dur(meand=9, mind=5, maxd=12)

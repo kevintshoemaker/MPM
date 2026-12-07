@@ -7,11 +7,18 @@
 dur_dist(t)
 }
 \arguments{
-\item{t}{Data frame of stage durations in years, one row per juvenile
-stage. Either one column (\code{dur}) for fixed duration, or three columns
-(\code{dur}, \code{min}, \code{max}) for variable durations, where \code{dur} is the mean. A
-fixed non-integer duration is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the
-two neighbouring integer durations.}
+\item{t}{Stage durations in years. Usually a data frame with one row per
+juvenile stage: either one column (\code{dur}) for fixed duration, or three
+columns (\code{dur}, \code{min}, \code{max}) for variable durations, where \code{dur} is the
+mean, with an optional fourth column (\code{sd}) for the standard deviation
+(\code{NA} for the default; see \code{\link[=vari_dur]{vari_dur()}}). A fixed non-integer duration
+is treated by \code{\link[=do_unroll]{do_unroll()}} as a mix of the two neighbouring integer
+durations. To give the distribution of durations directly, \code{t} can
+instead be a list with one element per juvenile stage, each either a
+single number (fixed duration) or a data frame with columns \code{dur} (whole
+numbers of years) and \code{prob} (their probabilities, summing to 1), such
+as the output of \code{\link[=vari_dur]{vari_dur()}}. With one juvenile stage the data frame
+can be passed without wrapping it in a list.}
 }
 \value{
 A list with \code{mean} (mean duration of each stage) and \code{pmf} (a list
@@ -21,6 +28,7 @@ with one element per stage, each a list with \code{dur} and \code{prob}).
 Internal. Converts the \code{t} argument of the MPM functions into one duration
 distribution per juvenile stage. A fixed integer duration is a point mass;
 a fixed non-integer duration is split between the two neighbouring
-integers; a variable duration uses \code{\link[=vari_dur]{vari_dur()}}.
+integers; a variable duration given as mean, minimum and maximum uses
+\code{\link[=vari_dur]{vari_dur()}}; a \code{dur}/\code{prob} table is used as it is.
 }
 \keyword{internal}

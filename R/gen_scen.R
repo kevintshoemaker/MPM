@@ -28,9 +28,11 @@
 #'   female per year, before first-year survival.
 #' @param dur Either a numeric vector of stage durations in years (one per
 #'   juvenile stage) or a data frame with one row per juvenile stage and
-#'   columns `dur` (mean), `min` and `max` for variable stage durations. See
-#'   [vari_dur()] for how the distribution of durations is built. Age at
-#'   first reproduction is `sum(dur) + 1`.
+#'   columns `dur` (mean), `min` and `max` for variable stage durations, and
+#'   optionally `sd` for their standard deviation. See [vari_dur()] for how
+#'   the distribution of durations is built. A list of duration
+#'   distributions, as described for argument `t` of [do_unroll()], is passed
+#'   on unchanged. Age at first reproduction is `sum(dur) + 1`.
 #' @param ramp Logical. Only used when `jsurv` is a vector. If `TRUE`,
 #'   juvenile survival ramps within each stage, starting from the survival of
 #'   the previous stage (first-year survival for the first stage) and
@@ -79,7 +81,7 @@
 
 gen_scen <- function(fysurv,jsurv,asurv,fec,dur,ramp){
   if(is.vector(asurv)) asurv = data.frame(mean=asurv)
-  if(is.vector(dur)) dur = data.frame(dur=dur)
+  if(is.numeric(dur)) dur = data.frame(dur=dur)
   # nst = length(jsurv) + 1
   if(is.vector(jsurv)){
     if(ramp){

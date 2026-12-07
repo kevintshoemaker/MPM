@@ -25,10 +25,12 @@
 #' durations, and these are convolved across stages to give the fraction of
 #' each age class in each stage. A fixed integer duration is a single value.
 #' A fixed non-integer duration is split between the two neighbouring
-#' integers so that the mean is matched. When `t` has three columns (`dur`,
-#' `min`, `max`), the distribution is the maximum-entropy distribution
-#' returned by [vari_dur()]. With variable durations the matrix dimension is
-#' `sum(maximum durations) + 1`.
+#' integers so that the mean is matched. When `t` has columns `dur`, `min`
+#' and `max`, the distribution is the maximum-entropy distribution returned
+#' by [vari_dur()], with the standard deviation taken from a fourth column
+#' `sd` if there is one. A distribution can also be given directly, as a data
+#' frame with columns `dur` and `prob`; see the examples. With variable
+#' durations the matrix dimension is `sum(maximum durations) + 1`.
 #'
 #' **Survival ramp.** When `js` has a `min` column, annual survival within
 #' each stage follows a monotonically increasing or decreasing curve
@@ -79,11 +81,19 @@
 #'                   scen7$fec, scen7$dur)
 #' lambda_mpm(mat7)
 #'
+#' # The same, with a wider spread of durations (standard deviation 2.5)
+#' dur_sd <- data.frame(dur=9, min=6, max=13, sd=2.5)
+#' lambda_mpm(do_unroll(scen7$fysurv, scen7$jsurv, scen7$asurv, scen7$fec, dur_sd))
+#'
+#' # A duration distribution given directly: one table per juvenile stage
+#' dur_tab <- list(data.frame(dur=7:10, prob=c(0.1, 0.4, 0.3, 0.2)))
+#' lambda_mpm(do_unroll(scen7$fysurv, scen7$jsurv, scen7$asurv, scen7$fec, dur_tab))
+#'
 #' @export
 do_unroll <- function(fys,js,as,f,t){
   init_input_check(fys,js,as,f,t)
   d = dur_dist(t)    # distribution of the duration of each juvenile stage
-  ns = nrow(t)    # number of juvenile stages
+  ns = length(d$pmf)    # number of juvenile stages
   nj = sum(sapply(d$pmf, function(x) max(x$dur)))    # oldest possible juvenile age
   sen = ncol(as)>1
   na = if(sen) as$max_age else nj+1    # number of age classes

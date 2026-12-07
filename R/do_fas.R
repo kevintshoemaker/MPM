@@ -8,7 +8,7 @@
 #' only, and the function warns on every call.
 #'
 #' @details
-#' Only the first column of `js`, `as` and `t` is used; a warning is issued
+#' Only the mean survival and mean durations are used; a warning is issued
 #' if a survival ramp, variable durations, or `old_age` and `max_age` are
 #' supplied.
 #'
@@ -41,10 +41,11 @@ do_fas <- function(fys,js,as,f,t){
   init_input_check(fys,js,as,f,t)
   ss = c(js[[1]],as$mean)
   n=length(ss); m0 <- matrix(0,n,n) ; m0[n,n] <- ss[n] ;  m0[1,n] <- f*fys    # construct init matrix
-  gam <- 1/t[[1]]    # fraction of stage that is in the transition age
+  d = dur_mean(t)
+  gam <- 1/d$mean    # fraction of stage that is in the transition age
   for(g in 1:(n-1)) m0[g:(g+1),g] <- c(ss[g]*(1-gam[g]), ss[g]*gam[g] )
   warning("this method is incorrect in most cases and can be highly misleading in many real-world species")
-  if(ncol(t)>1) warning("variable stage durations not supported. Only first column of input 't' was used in this analysis")
+  if(d$var) warning("variable stage durations not supported. Only the mean durations in input 't' were used in this analysis")
   if(ncol(js)>1) warning("this method is only valid for constant survival within stage: survival 'ramp' not supported. Only first column of input 'js' was used in this analysis")
   if(ncol(as)>1) warning("this method does not support senescence or a maximum age. Only first column of input 'as' was used in this analysis")
   m0

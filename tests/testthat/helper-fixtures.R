@@ -25,3 +25,5 @@ run_scen <- function(fun,sc) try_mat(fun(sc$fysurv,sc$jsurv,sc$asurv,sc$fec,sc$d
 run_scen_w <- function(fun,sc) fun(sc$fysurv,sc$jsurv,sc$asurv,sc$fec,sc$dur)
 
 lam_or_na <-function(m) if(is.matrix(m)) popbio::lambda(m) else NA_real_
+
+options(MPM.warn_once = FALSE)   # tests need every warning

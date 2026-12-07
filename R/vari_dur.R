@@ -55,7 +55,7 @@ tilt <- function(X,target,th,tol=1e-12,maxit=200){
 #' @keywords internal
 maxent_dur <- function(x,m,v){
   n = length(x); z = x-m
-  msg = function(got) warning("stage duration: a standard deviation of ", signif(sqrt(v),3), " is not attainable with mean ", m, " on ", x[1], "-", x[n], "; mean kept, standard deviation set to ", signif(got,3))
+  msg = function(got) warn_once("stage duration: a standard deviation of ", signif(sqrt(v),3), " is not attainable with mean ", m, " on ", x[1], "-", x[n], "; mean kept, standard deviation set to ", signif(got,3))
   if(m==x[1] || m==x[n]){   # only a point mass has its mean at the edge
     if(v>0) msg(0)
     return(as.numeric(x==m))
@@ -98,12 +98,53 @@ dur_pmf <- function(meand,mind,maxd,sdd=NULL){
   list(dur=dur,prob=prob)
 }
 
+#' Warn once per session
+#'
+#' Internal. Issues a warning the first time a given message occurs in a
+#' session and stays silent afterwards, so that a loop over many scenarios
+#' is not flooded. Set `options(MPM.warn_once = FALSE)` to warn every time.
+#'
+#' @param ... Pieces of the message, pasted together.
+#'
+#' @return Invisibly `NULL`.
+#'
+#' @keywords internal
+warn_once <- function(...){
+  msg = paste0(...)
+  if(!isFALSE(getOption("MPM.warn_once"))){
+    if(exists(msg, envir=warned, inherits=FALSE)) return(invisible())
+    assign(msg, TRUE, envir=warned)
+    msg = paste0(msg, " (this warning is shown once per session)")
+  }
+  warning(msg, call.=FALSE)
+}
+warned <- new.env()
+
+#' Mean duration of each juvenile stage
+#'
+#' Internal. Reads the mean stage durations from any of the accepted forms of
+#' the `t` argument, and reports whether any stage has a variable duration.
+#'
+#' @inheritParams init_input_check
+#'
+#' @return A list with `mean` (numeric vector, one per stage) and `var`
+#'   (logical).
+#'
+#' @keywords internal
+dur_mean <- function(t){
+  if(is.data.frame(t) && !"prob"%in%names(t)) return(list(mean=t[[1]], var=ncol(t)>1))
+  if(is.data.frame(t)) t = list(t)
+  isd = sapply(t,is.data.frame)
+  list(mean=sapply(t, function(x) if(is.data.frame(x)) sum(x$dur*x$prob)/sum(x$prob) else x), var=any(isd))
+}
+
 #' Duration distribution of each juvenile stage
 #'
 #' Internal. Converts the `t` argument of the MPM functions into one duration
 #' distribution per juvenile stage. A fixed integer duration is a point mass;
 #' a fixed non-integer duration is split between the two neighbouring
-#' integers; a variable duration uses [vari_dur()].
+#' integers; a variable duration given as mean, minimum and maximum uses
+#' [vari_dur()]; a `dur`/`prob` table is used as it is.
 #'
 #' @inheritParams init_input_check
 #'
@@ -112,9 +153,21 @@ dur_pmf <- function(meand,mind,maxd,sdd=NULL){
 #'
 #' @keywords internal
 dur_dist <- function(t){
-  lo = if(ncol(t)>1) t[[2]] else floor(t[[1]])
-  hi = if(ncol(t)>1) t[[3]] else ceiling(t[[1]])
-  list(mean=t[[1]], pmf=lapply(seq_along(lo), function(s) dur_pmf(t[[1]][s],lo[s],hi[s])))
+  m = dur_mean(t)$mean
+  if(is.data.frame(t) && !"prob"%in%names(t)){
+    lo = if(ncol(t)>1) t[[2]] else floor(m)
+    hi = if(ncol(t)>1) t[[3]] else ceiling(m)
+    sdd = if(ncol(t)>3) t[[4]] else rep(NA,length(m))
+    pmf = lapply(seq_along(m), function(s) dur_pmf(m[s],lo[s],hi[s],if(is.na(sdd[s])) NULL else sdd[s]))
+  }else{
+    if(is.data.frame(t)) t = list(t)
+    pmf = lapply(t, function(x){
+      if(!is.data.frame(x)) return(dur_pmf(x,floor(x),ceiling(x)))
+      keep = x$prob>0
+      list(dur=x$dur[keep], prob=x$prob[keep]/sum(x$prob))
+    })
+  }
+  list(mean=m, pmf=pmf)
 }
 
 #' Compute maximum-entropy distribution for variable stage duration
@@ -131,10 +184,15 @@ dur_dist <- function(t){
 #' unimodal distribution on the given range: for example, a mean equal to the
 #' minimum is only possible if the duration is always the minimum. In such
 #' cases the mean is kept, the closest attainable standard deviation is used,
-#' and a warning is issued.
+#' and a warning is issued. Each such warning is shown once per session; set
+#' `options(MPM.warn_once = FALSE)` to see it on every call.
 #'
 #' With only two possible durations the distribution is fixed by the mean,
 #' and `sdd` is ignored.
+#'
+#' The result can be passed to [do_unroll()] as the duration of a stage, for
+#' example `t = list(vari_dur(9, 5, 12, sdd = 2))`, and so can any other data
+#' frame with columns `dur` and `prob`.
 #'
 #' @param meand Numeric. Mean stage duration (years).
 #' @param mind Numeric. Minimum stage duration (years).

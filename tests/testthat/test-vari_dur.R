@@ -46,3 +46,14 @@ test_that("a variable stage with its mean at the minimum equals a fixed stage", 
   expect_warning(v <- u(data.frame(dur=6,min=6,max=8)), "not attainable")
   expect_equal(lambda_mpm(v), lambda_mpm(u(6)), tolerance=1e-12)
 })
+
+test_that("an unattainable spread warns once per session unless asked otherwise", {
+  old = options(MPM.warn_once = TRUE); on.exit(options(old))
+  rm(list=ls(warned), envir=warned)
+  expect_warning(vari_dur(6,6,8), "once per session")
+  expect_no_warning(vari_dur(6,6,8))
+  expect_warning(vari_dur(7,7,9), "not attainable")
+  options(MPM.warn_once = FALSE)
+  expect_warning(vari_dur(6,6,8), "not attainable")
+  expect_warning(vari_dur(6,6,8), "not attainable")
+})

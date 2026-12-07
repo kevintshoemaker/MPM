@@ -94,9 +94,9 @@ thistrans_aas <- function(s,l,t){
 #' stages this is the same lambda that [do_unroll()] gives.
 #'
 #' The method assumes constant survival within each stage, exact (fixed)
-#' stage durations and no senescence. If `js` has a `min` column, `t` has
-#' `min` and `max` columns, or `as` has `old_age` and `max_age`, only the
-#' first column of each is used and a warning is issued.
+#' stage durations and no senescence. If `js` has a `min` column, `t`
+#' describes variable durations, or `as` has `old_age` and `max_age`, only
+#' the mean survival and mean durations are used and a warning is issued.
 #'
 #' @inheritParams init_input_check
 #'
@@ -126,9 +126,10 @@ do_aas <- function(fys,js,as,f,t){
   init_input_check(fys,js,as,f,t)
   ss = c(js[[1]],as$mean)   # join juv and adult survival rates
   n=length(ss); m0 <- matrix(0,n,n) ; m0[n,n] <- ss[n] ;  m0[1,n] <- f*fys    # construct init matrix
-  l = lambda_aas(ss[-n],ss[n],f*fys,t[[1]])
-  for(g in 1:(n-1)) m0[g:(g+1),g] = thistrans_aas(ss[g],l,t[[1]][g])
-  if(ncol(t)>1) warning("this method is only valid for exact stage durations: variable stage durations not supported. Only first column of input 't' was used in this analysis")
+  d = dur_mean(t)
+  l = lambda_aas(ss[-n],ss[n],f*fys,d$mean)
+  for(g in 1:(n-1)) m0[g:(g+1),g] = thistrans_aas(ss[g],l,d$mean[g])
+  if(d$var) warning("this method is only valid for exact stage durations: variable stage durations not supported. Only the mean durations in input 't' were used in this analysis")
   if(ncol(js)>1) warning("this method is only valid for constant survival within stage: survival 'ramp' not supported. Only first column of input 'js' was used in this analysis")
   if(ncol(as)>1) warning("this method does not support senescence or a maximum age. Only first column of input 'as' was used in this analysis")
   m0

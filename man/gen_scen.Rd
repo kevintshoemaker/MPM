@@ -28,9 +28,11 @@ female per year, before first-year survival.}
 
 \item{dur}{Either a numeric vector of stage durations in years (one per
 juvenile stage) or a data frame with one row per juvenile stage and
-columns \code{dur} (mean), \code{min} and \code{max} for variable stage durations. See
-\code{\link[=vari_dur]{vari_dur()}} for how the distribution of durations is built. Age at
-first reproduction is \code{sum(dur) + 1}.}
+columns \code{dur} (mean), \code{min} and \code{max} for variable stage durations, and
+optionally \code{sd} for their standard deviation. See \code{\link[=vari_dur]{vari_dur()}} for how
+the distribution of durations is built. A list of duration
+distributions, as described for argument \code{t} of \code{\link[=do_unroll]{do_unroll()}}, is passed
+on unchanged. Age at first reproduction is \code{sum(dur) + 1}.}
 
 \item{ramp}{Logical. Only used when \code{jsurv} is a vector. If \code{TRUE},
 juvenile survival ramps within each stage, starting from the survival of

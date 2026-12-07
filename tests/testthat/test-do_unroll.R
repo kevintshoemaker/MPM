@@ -97,3 +97,37 @@ test_that("ramp_fun() needs a whole number of points", {
   expect_error(ramp_fun(0.8,0.5,0.95,5.5), "whole number")
   expect_equal(ramp_fun(0.8,0.5,0.95,10), ramp_at(0.8,0.5,0.95,0:8,9))
 })
+
+test_that("a duration table gives the same matrix as the mean, min, max form", {
+  J = data.frame(mean=0.75); A = data.frame(mean=0.95)
+  a = do_unroll(0.45, J, A, 2.29, data.frame(dur=9,min=6,max=13))
+  expect_equal(do_unroll(0.45, J, A, 2.29, vari_dur(9,6,13)), a)
+  expect_equal(do_unroll(0.45, J, A, 2.29, list(vari_dur(9,6,13))), a)
+  expect_equal(do_unroll(0.45, J, A, 2.29, data.frame(dur=9,min=6,max=13,sd=NA)), a)
+})
+
+test_that("the standard deviation of a variable duration can be set", {
+  J = data.frame(mean=0.75); A = data.frame(mean=0.95)
+  a = do_unroll(0.45, J, A, 2.29, data.frame(dur=9,min=6,max=13))
+  b = do_unroll(0.45, J, A, 2.29, data.frame(dur=9,min=6,max=13,sd=2))
+  expect_equal(b, do_unroll(0.45, J, A, 2.29, list(vari_dur(9,6,13,sdd=2))))
+  expect_gt(lambda_mpm(b), lambda_mpm(a))
+})
+
+test_that("a list mixes fixed durations and duration tables", {
+  tab = data.frame(dur=c(3,5,4,9), prob=c(0.2,0.3,0.5,0))
+  sc = gen_scen(0.45, c(0.6,0.8), 0.96, 1.5, list(3,tab), FALSE)
+  m = do_unroll(sc$fysurv, sc$jsurv, sc$asurv, sc$fec, sc$dur)
+  expect_equal(dim(m), c(9,9))   # 3 + longest duration with positive probability + 1
+  expect_equal(m[1,], c(0,0,0,0,0,0,0.2,0.7,1)*1.5*0.45)
+  expect_equal(subdiag(m)[1:5], c(0.6,0.6,0.6,0.8,0.8))
+  point = list(3, data.frame(dur=4,prob=1))
+  expect_equal(do_unroll(0.45, sc$jsurv, sc$asurv, 1.5, point), unroll_sc(0.45, c(0.6,0.8), 0.96, 1.5, c(3,4), FALSE))
+})
+
+test_that("do_aas() and do_fas() use the mean of a duration table", {
+  sc = gen_scen(0.45, 0.75, 0.96, 1.5, 9, FALSE)
+  tab = list(data.frame(dur=8:10, prob=c(0.25,0.5,0.25)))
+  expect_warning(m <- do_aas(sc$fysurv, sc$jsurv, sc$asurv, sc$fec, tab), "mean durations")
+  expect_equal(m, do_aas(sc$fysurv, sc$jsurv, sc$asurv, sc$fec, sc$dur))
+})
