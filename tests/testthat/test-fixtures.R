@@ -1,0 +1,68 @@
+# Regression fixtures ---------------------------------
+# built from commit beb5568 by fixtures/make_fixtures.R
+
+tol = 1e-12
+
+test_that("scenario matrices match the fixtures", {
+  fx = readRDS(fixture_path("scenarios.rds"))
+  funs = list(do_unroll=do_unroll, do_aas=do_aas, do_fas=do_fas)
+  for(fn in names(funs)) for(sn in names(fx$scens)){
+    old = fx$res[[fn]][[sn]]
+    if(!is.matrix(old$mat)) next
+    new = run_scen(funs[[fn]], fx$scens[[sn]])
+    expect_equal(new, old$mat, tolerance=tol, info=paste(fn,sn))
+    expect_equal(lam_or_na(new), old$lam, tolerance=tol, info=paste(fn,sn))
+  }
+})
+
+# known bug (CLAUDE.md Task 3): vector condition in do_unroll() with > 1 juvenile stage
+test_that("scenarios that errored in the fixtures are tracked", {
+  fx = readRDS(fixture_path("scenarios.rds"))
+  err = names(which(!sapply(fx$res$do_unroll, function(x) is.matrix(x$mat))))
+  expect_setequal(err, paste0("scen",c(2,4,6,8,9)))
+  for(sn in err) expect_type(run_scen(do_unroll, fx$scens[[sn]]), "character")
+})
+
+test_that("tortoise grid matches the fixtures", {
+  fx = readRDS(fixture_path("tortoise_grid.rds"))
+  one = function(i,maxage){
+    g = fx$grid[i,]
+    as = if(maxage) data.frame(mean=g$Sa,old_age=120,max_age=120) else g$Sa
+    sc = gen_scen(0.13, g$Sj, as, g$fec, g$dur, FALSE)
+    do_unroll(sc$fysurv,sc$jsurv,sc$asurv,sc$fec,sc$dur)
+  }
+  dmax = function(maxage,parts) max(sapply(seq_len(nrow(fx$grid)), function(i)
+    max(abs(one(i,maxage) - leslie_build(parts[[i]])))))
+  expect_lt(dmax(TRUE, fx$max120$parts), tol)
+  expect_lt(dmax(FALSE, fx$base$parts), tol)
+  ii = seq(1, nrow(fx$grid), by=20)
+  expect_equal(sapply(ii, function(i) popbio::lambda(one(i,TRUE))), fx$max120$lam[ii], tolerance=tol)
+  expect_equal(sapply(ii, function(i) popbio::lambda(one(i,FALSE))), fx$base$lam[ii], tolerance=tol)
+})
+
+# Independent reference values ---------------------------------
+
+test_that("do_unroll() reproduces the reference table", {
+  ref = function(as){
+    sc = gen_scen(0.13, 0.75, as, 0.85, 17, FALSE)
+    do_unroll(sc$fysurv,sc$jsurv,sc$asurv,sc$fec,sc$dur)
+  }
+  expect_equal(popbio::lambda(ref(data.frame(mean=0.97,old_age=120,max_age=120))), 0.946873, tolerance=1e-6)
+  expect_equal(popbio::lambda(ref(0.97)), 0.971361, tolerance=1e-6)
+  sc = gen_scen(0.45, 0.75, 0.96, 1.5, 9, FALSE)
+  expect_equal(popbio::lambda(do_unroll(sc$fysurv,sc$jsurv,sc$asurv,sc$fec,sc$dur)), 1.00741988, tolerance=1e-8)
+})
+
+test_that("do_unroll() reproduces the tortoise paper's cached lambdas", {
+  f = "E:/Dropbox/GopherTortoise/Analysis/PVA_simple_demography/submission_bundle_v2/cache/data_lambdas.rds"
+  skip_if_not(file.exists(f), "paper cache not on this machine")
+  d = readRDS(f)$data
+  d = d[seq(1, nrow(d), length.out=150),]
+  lam = function(i,maxage){
+    as = if(maxage) data.frame(mean=d$Sa[i],old_age=120,max_age=120) else d$Sa[i]
+    sc = gen_scen(0.13, d$Sj[i], as, d$fec[i], d$ma[i]-1, FALSE)
+    popbio::lambda(do_unroll(sc$fysurv,sc$jsurv,sc$asurv,sc$fec,sc$dur))
+  }
+  expect_equal(sapply(seq_len(nrow(d)), lam, maxage=FALSE), d$lam_base, tolerance=1e-10)
+  expect_equal(sapply(seq_len(nrow(d)), lam, maxage=TRUE), d$lam_max120, tolerance=1e-10)
+})
