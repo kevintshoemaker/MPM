@@ -15,7 +15,7 @@ stage. Either one column (\code{mean}) for constant survival, or two columns
 (\code{mean}, \code{min}) when a survival ramp is requested.}
 
 \item{as}{Data frame of adult survival rates (only one row- final stage).
-Either one column (\code{mean}) or two columns
+Either one column (\code{mean}) or three columns
 (\code{mean}, \code{old_age}, \code{max_age}), with the latter two parameters for
 specifying senescence}
 
@@ -43,7 +43,7 @@ modeling any age-structured population.
 the census occurs just before the breeding event, so the fertility
 row of the matrix is \code{f * fys} (fecundity × first-year survival). The
 matrix dimension equals \verb{sum(stage durations) + 1} (the \code{+1} is for the
-adult stage).
+adult stage), or \code{max_age} when \code{as} specifies senescence.
 
 \strong{Variable stage durations.} When \code{t} has three columns (\code{dur}, \code{min},
 \code{max}), the probability distribution of ages at stage transition is

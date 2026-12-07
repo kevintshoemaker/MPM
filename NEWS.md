@@ -21,6 +21,8 @@
   stages at a constant survival. Each ramp now starts at the first age of its 
   own stage. Results with one or two juvenile stages are unchanged.
 * `do_unroll()` no longer errors for a single one-year juvenile stage.
+* `do_unroll()` was rewritten on plain vectors and is about three times 
+  faster; its results are unchanged.
 * `vari_dur()` now returns a single duration with probability 1 when the 
   minimum and maximum are equal. Previously `do_unroll()` returned a matrix 
   in which no individual matured when the first juvenile stage had a fixed 

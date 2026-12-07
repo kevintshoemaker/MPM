@@ -16,7 +16,7 @@ stage. Either one column (\code{mean}) for constant survival, or two columns
 (\code{mean}, \code{min}) when a survival ramp is requested.}
 
 \item{as}{Data frame of adult survival rates (only one row- final stage).
-Either one column (\code{mean}) or two columns
+Either one column (\code{mean}) or three columns
 (\code{mean}, \code{old_age}, \code{max_age}), with the latter two parameters for
 specifying senescence}
 

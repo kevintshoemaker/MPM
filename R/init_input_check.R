@@ -9,7 +9,7 @@
 #'   stage. Either one column (`mean`) for constant survival, or two columns
 #'   (`mean`, `min`) when a survival ramp is requested.
 #' @param as Data frame of adult survival rates (only one row- final stage).
-#'   Either one column (`mean`) or two columns
+#'   Either one column (`mean`) or three columns
 #'   (`mean`, `old_age`, `max_age`), with the latter two parameters for
 #'   specifying senescence
 #' @param f Numeric scalar. Annual fecundity — female offspring produced per
