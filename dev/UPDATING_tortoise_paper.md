@@ -185,6 +185,47 @@ paper.
   padding to three values; `vari_dur()` needs at least three durations for the
   optimiser.
 
+## Known issue: variable maturity at `ma = 7`
+
+This is in the existing results, not something the MPM update introduces.
+
+For `ma = 7`, `make_var_dur()` returns `dur = 6, min = 6, max = 8` for both
+`range = 0.2` and `range = 0.5` (the lower side is clamped by `hardmin`, and
+the upper side is padded to give three values). A mean duration equal to the
+minimum can only be met if every individual matures at exactly that duration,
+which contradicts the spread `vari_dur()` is asked to match (SD = 0.4). The
+request has no solution, and the optimiser returns a distribution anyway,
+without a warning:
+
+| | Requested | Returned by `vari_dur(6, 6, 8)` |
+|---|---|---|
+| Mean juvenile duration | 6 | 6.118 |
+| SD | 0.4 | 0.348 |
+
+So the `ma = 7` rows of every variable-maturity scenario (`vma20`, `vma50`,
+`both`, `both_120`, `both_noants`, `both_noants_120`, `vma20_120`,
+`vma50_120`) are effectively computed at a mean age at maturity of about
+7.12, while the fixed-maturity scenarios in the same rows use exactly 7. The
+other grid values checked (`ma` = 8, 9, 10, 12, 15, 20, 24) match their
+requested mean and SD.
+
+Where it can matter:
+
+- Any comparison of a variable-maturity scenario with a fixed-maturity one at
+  `ma = 7`, such as the lambda-effect comparisons.
+- Per-population lambdas in `run_pop_lambdas()` for populations whose `MA`
+  rounds to 7.
+- The heat maps are less exposed: `bubble_plotter()` and `cloud_plotter()`
+  draw from `ma = 8` upward, though contours near the left edge may still be
+  interpolated from the `ma = 7` rows.
+
+Nothing needs to be done to keep reproducing the submitted numbers. To remove
+the inconsistency, the choice is a modelling one: for example, let the range
+at `ma = 7` extend below `hardmin`, or treat `ma = 7` as fixed maturity in the
+variable scenarios, or drop `ma = 7` from the variable-maturity grid. A future
+MPM version is likely to stop with an error on a request like this one, so it
+is worth settling before then.
+
 ## Open question on the variable-maturity scenarios
 
 `vari_dur()` sets the standard deviation of the duration distribution to
