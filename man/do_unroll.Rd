@@ -70,8 +70,11 @@ each stage follows a monotonically increasing or decreasing curve
 (computed by \code{\link[=ramp_fun]{ramp_fun()}}) that matches the specified mean. It starts at
 the specified minimum, or, if \code{min = NA}, from the mean survival of the
 previous stage (first-year survival for the first stage), and heads toward
-the mean survival of the next stage. With variable durations the ramp
-spans the mean duration of the stage.
+the mean survival of the next stage. The ramp of a stage covers the ages
+from the end of the previous stage for the mean duration of the stage,
+and the mean is matched over the whole ages in that span. Individuals that
+enter the stage earlier or leave it later than that, which happens with
+variable durations, keep the survival at the nearer end of the ramp.
 
 \strong{Senescence.} When \code{as} has columns \code{old_age} and \code{max_age}, adults are
 unrolled by age, survival declines linearly from \code{mean} at \code{old_age} to 0

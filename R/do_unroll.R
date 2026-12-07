@@ -35,8 +35,11 @@
 #' (computed by [ramp_fun()]) that matches the specified mean. It starts at
 #' the specified minimum, or, if `min = NA`, from the mean survival of the
 #' previous stage (first-year survival for the first stage), and heads toward
-#' the mean survival of the next stage. With variable durations the ramp
-#' spans the mean duration of the stage.
+#' the mean survival of the next stage. The ramp of a stage covers the ages
+#' from the end of the previous stage for the mean duration of the stage,
+#' and the mean is matched over the whole ages in that span. Individuals that
+#' enter the stage earlier or leave it later than that, which happens with
+#' variable durations, keep the survival at the nearer end of the ramp.
 #'
 #' **Senescence.** When `as` has columns `old_age` and `max_age`, adults are
 #' unrolled by age, survival declines linearly from `mean` at `old_age` to 0
@@ -95,11 +98,12 @@ do_unroll <- function(fys,js,as,f,t){
     ss = c(fys,js$mean,as$mean)
     for(s in 1:ns){
       nomin = is.na(js$min[s])    # ramp starts at the previous stage's survival
-      start = sum(d$mean[seq_len(s-1)])+1
-      these = start:(start+d$mean[s]-1)
-      r = ramp_fun(js$mean[s], if(nomin) ss[s] else js$min[s], ss[s+2],
-                   d$mean[s]+if(nomin) 2 else 1, include_first=!nomin)
-      S[ages%in%these,s] = r
+      start = sum(d$mean[seq_len(s-1)])+1    # stage spans start <= age < start + mean duration
+      these = ages[ages>start-1e-9 & ages<start+d$mean[s]-1e-9]
+      if(!length(these)) next
+      r = ramp_at(js$mean[s], if(nomin) ss[s] else js$min[s], ss[s+2],
+                  these-start+nomin, d$mean[s]+nomin)
+      S[these,s] = r
       S[ages<min(these),s] = r[1]
       S[ages>max(these),s] = r[length(r)]
     }

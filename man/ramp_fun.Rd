@@ -15,7 +15,8 @@ points.}
 \item{sz}{Numeric scalar. Survival at the \strong{end} of the curve. In
 \code{\link[=do_unroll]{do_unroll()}} this is the mean survival of the next stage.}
 
-\item{y}{Integer. Number of points on the curve, counting both end points.}
+\item{y}{Whole number of at least 2. Number of points on the curve,
+counting both end points.}
 
 \item{include_first}{Logical. Whether to include the first point in the
 mean and in the result. Default \code{TRUE}.}

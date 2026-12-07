@@ -38,6 +38,14 @@
   minimum and maximum are equal. Previously `do_unroll()` returned a matrix 
   in which no individual matured when the first juvenile stage had a fixed 
   duration and another stage was variable or non-integer.
+* `do_unroll()`: a survival ramp on a stage whose mean duration is not a whole 
+  number, or which follows such a stage, is now defined. The ramp of a stage 
+  covers the ages from the end of the previous stage for the mean duration of 
+  the stage, and the mean is matched over the whole ages in that span. 
+  Previously the ramp was fitted to the wrong number of years, or, when the 
+  stage started part-way through a year, not applied at all. Ramps on stages 
+  with whole-number mean durations are unchanged.
+* `ramp_fun()` now stops if `y` is not a whole number of at least 2.
 
 ## Bug fixes and other changes
 

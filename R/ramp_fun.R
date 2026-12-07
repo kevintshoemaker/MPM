@@ -22,7 +22,8 @@
 #' @param sa Numeric scalar. Survival at the **start** of the curve.
 #' @param sz Numeric scalar. Survival at the **end** of the curve. In
 #'   [do_unroll()] this is the mean survival of the next stage.
-#' @param y Integer. Number of points on the curve, counting both end points.
+#' @param y Whole number of at least 2. Number of points on the curve,
+#'   counting both end points.
 #' @param include_first Logical. Whether to include the first point in the
 #'   mean and in the result. Default `TRUE`.
 #' @param include_last Logical. Whether to include the last point in the mean
@@ -39,14 +40,30 @@
 #'
 #' @export
 ramp_fun = function(sm,sa,sz,y,include_first=TRUE,include_last=FALSE){
+  if(length(y)!=1 || is.na(y) || y%%1!=0 || y<2) stop("'y' must be a whole number of at least 2")
   include = rep(TRUE,y)
   include[1] = include_first; include[y]=include_last
-  opt_func = function(k){
-    thisseq = sa + (sz-sa) * ( (1-exp(-k * (seq(1,y,length=y)-1) ) ) / (1-exp(-k * (y - 1) ) ) )  # sequence of survival in each year
-    msurv = mean(thisseq[include])
-    (msurv-sm)^2
-  }
-  opt = optimize(opt_func,c(-10,10))
-  thisk = opt$minimum
-  (sa + (sz-sa) * ( (1-exp(-thisk * ( 1:y - 1 ) ) ) / (1 - exp(-thisk * (y - 1) ) ) ))[include]
+  ramp_at(sm,sa,sz,(0:(y-1))[include],y-1)
+}
+
+#' Survival ramp at given positions
+#'
+#' Internal. The curve behind [ramp_fun()], evaluated at any positions `u`
+#' between 0 (survival `sa`) and `U` (survival `sz`):
+#' `s(u) = sa + (sz - sa) (1 - exp(-k u)) / (1 - exp(-k U))`, with `k` chosen
+#' so that the mean over `u` is `sm`. The positions need not be whole numbers,
+#' which is what [do_unroll()] needs when a stage starts or ends part-way
+#' through a year.
+#'
+#' @inheritParams ramp_fun
+#' @param u Numeric vector. Positions at which survival is wanted.
+#' @param U Numeric scalar. Position of the end of the curve.
+#'
+#' @return Numeric vector of survival rates, one per element of `u`.
+#'
+#' @keywords internal
+ramp_at = function(sm,sa,sz,u,U){
+  s = function(k) sa + (sz-sa) * ( (1-exp(-k * u ) ) / (1-exp(-k * U ) ) )
+  k = optimize(function(k) (mean(s(k))-sm)^2, c(-10,10))$minimum
+  s(k)
 }

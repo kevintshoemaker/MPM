@@ -36,3 +36,6 @@ saveRDS(list(scens=scens, res=res), "tests/testthat/fixtures/unroll_extra.rds")
 
 # unroll_extra_fixed.rds: the same call for ramp3, ramp3na, ramp4, var3ramp, mixed2, minmax2 and dur1,
 # rerun after the bug fixes (ramp start age, min = max duration, one-year juvenile stage)
+
+# unroll_extra_ramp.rds: nonint1r rerun after the Task 6 change to ramps on stages of non-integer
+# duration (the ramp now covers the ages start <= age < start + mean duration)

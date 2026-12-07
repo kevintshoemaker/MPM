@@ -75,3 +75,25 @@ test_that("an integer stage followed by a non-integer stage matures", {
 test_that("a one-year juvenile stage gives a 2 x 2 matrix", {
   expect_equal(unroll_sc(0.45, 0.75, 0.96, 1.5, 1, FALSE), matrix(c(0,0.75,1.5*0.45,0.96),2,2))
 })
+
+test_that("a ramp on a stage of non-integer duration covers the ages in its span", {
+  s = subdiag(unroll_sc(0.45, data.frame(mean=0.75,min=0.5), 0.95, 2.29, 4.5, FALSE))
+  r = ramp_at(0.75, 0.5, 0.95, 0:4, 4.5)
+  expect_equal(mean(r), 0.75, tolerance=1e-4)
+  expect_equal(s[1:4], r[1:4])
+  expect_equal(s[5], 0.5*r[5] + 0.5*0.95)
+})
+
+test_that("a ramp is applied to a stage that starts part-way through a year", {
+  js = data.frame(mean=c(0.6,0.8),min=c(0.4,0.7))
+  s = subdiag(unroll_sc(0.45, js, 0.96, 1.5, c(2.5,4.5), FALSE))
+  r2 = ramp_at(0.8, 0.7, 0.96, 4:7-3.5, 4.5)
+  expect_equal(mean(r2), 0.8, tolerance=1e-4)
+  expect_equal(s[4:6], r2[1:3])   # some individuals are adult by age 7
+  expect_true(all(diff(s[4:7])>0))
+})
+
+test_that("ramp_fun() needs a whole number of points", {
+  expect_error(ramp_fun(0.8,0.5,0.95,5.5), "whole number")
+  expect_equal(ramp_fun(0.8,0.5,0.95,10), ramp_at(0.8,0.5,0.95,0:8,9))
+})

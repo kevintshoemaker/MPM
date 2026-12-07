@@ -34,11 +34,13 @@ test_that("multi-stage do_unroll() scenarios match the fixtures", {
   }
 })
 
-# unroll_extra.rds is from 8b76508; scenarios changed by the Task 3 bug fixes are in unroll_extra_fixed.rds
+# unroll_extra.rds is from 8b76508; scenarios changed by the Task 3 bug fixes are in unroll_extra_fixed.rds,
+# and the one changed by the Task 6 ramp rule (nonint1r) is in unroll_extra_ramp.rds
 test_that("extra do_unroll() scenarios match the fixtures", {
   fx = readRDS(fixture_path("unroll_extra.rds"))
   fixed = readRDS(fixture_path("unroll_extra_fixed.rds"))
   expect_setequal(names(fixed), c("ramp3","ramp3na","ramp4","var3ramp","mixed2","minmax2","dur1"))
+  fixed = c(fixed, readRDS(fixture_path("unroll_extra_ramp.rds")))
   for(sn in names(fx$scens)){
     old = if(sn %in% names(fixed)) fixed[[sn]] else fx$res[[sn]]
     new = expect_no_warning(run_scen_w(do_unroll, fx$scens[[sn]]))
