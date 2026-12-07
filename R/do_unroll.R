@@ -57,7 +57,7 @@
 #' @export
 do_unroll <- function(fys,js,as,f,t){
   init_input_check(fys,js,as,f,t)
-  if(ncol(t)==1 & t$dur%%1!=0){     # accommodate non-integer stage durations...
+  if(ncol(t)==1 && any(t$dur%%1!=0)){     # accommodate non-integer stage durations...
     t = data.frame(dur=t$dur,min=floor(t$dur),max=ceiling(t$dur))
   }
   na = ifelse(ncol(as)>1, as$max_age, sum(t[[ncol(t)]])+1 )   # na is number of age classes,

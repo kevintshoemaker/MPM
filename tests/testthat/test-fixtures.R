@@ -15,12 +15,17 @@ test_that("scenario matrices match the fixtures", {
   }
 })
 
-# known bug (CLAUDE.md Task 3): vector condition in do_unroll() with > 1 juvenile stage
-test_that("scenarios that errored in the fixtures are tracked", {
+# do_unroll() errored on these at beb5568 (vector condition); fixtures built after the fix
+test_that("multi-stage do_unroll() scenarios match the fixtures", {
   fx = readRDS(fixture_path("scenarios.rds"))
+  ms = readRDS(fixture_path("scenarios_multistage.rds"))
   err = names(which(!sapply(fx$res$do_unroll, function(x) is.matrix(x$mat))))
-  expect_setequal(err, paste0("scen",c(2,4,6,8,9)))
-  for(sn in err) expect_type(run_scen(do_unroll, fx$scens[[sn]]), "character")
+  expect_setequal(err, names(ms))
+  for(sn in names(ms)){
+    new = run_scen(do_unroll, fx$scens[[sn]])
+    expect_equal(new, ms[[sn]]$mat, tolerance=tol, info=sn)
+    expect_equal(lam_or_na(new), ms[[sn]]$lam, tolerance=tol, info=sn)
+  }
 })
 
 test_that("tortoise grid matches the fixtures", {

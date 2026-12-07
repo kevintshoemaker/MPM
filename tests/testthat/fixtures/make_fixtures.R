@@ -30,6 +30,13 @@ res = lapply(funs, function(fun) lapply(scens, function(sc){
 }))
 saveRDS(list(scens=scens, res=res), file.path(out,"scenarios.rds"))
 
+# do_unroll() errored on these at beb5568; built after the any()/&& fix
+ms = paste0("scen",c(2,4,6,8,9))
+saveRDS(lapply(scens[ms], function(sc){
+  m = run_scen(do_unroll,sc)
+  list(mat=m, lam=lam_or_na(m))
+}), file.path(out,"scenarios_multistage.rds"))
+
 # Tortoise-like grid for do_unroll() ---------------------------------
 
 grid = expand.grid(Sj=c(0.70,0.75,0.80,0.85), Sa=c(0.95,0.97,0.99), dur=6:23,
