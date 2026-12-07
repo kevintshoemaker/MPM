@@ -1,95 +1,160 @@
-#' Negative entropy (objective function for max-entropy optimization)
-#'
-#' @param p Numeric vector of probabilities summing to 1.
-#' @return Numeric scalar (negative Shannon entropy).
-#' @keywords internal
-negent <- function(p) {
-  sum(p * log(p))
-}
+# Stage duration distributions ---------------------------------
 
-#' Generate equality constraint function for stage duration optimization
+#' Exponential tilting to match moments
 #'
-#' Returns a function that evaluates three equality constraints for use with
-#' [Rsolnp::solnp()]: (1) probabilities sum to 1, (2) mean matches target,
-#' (3) variance matches a default spread based on the range of ages.
+#' Internal helper. Finds the distribution `p proportional to exp(T theta)` on a finite
+#' support whose expectations `E[T]` equal `target`, by damped Newton steps on
+#' the convex dual `log sum exp(T theta) - theta . target`. This is the
+#' maximum-entropy distribution subject to those moment constraints.
 #'
-#' @param ages Integer vector of possible stage-exit ages.
-#' @param mage Numeric scalar. Target mean age at stage exit.
+#' @param T Numeric matrix. One row per support point, one column per
+#'   constrained statistic.
+#' @param target Numeric vector. Required expectation of each column of `T`.
+#' @param th Numeric vector. Starting value of `theta`.
+#' @param tol Numeric scalar. Convergence tolerance on the Newton step.
+#' @param maxit Integer. Maximum number of Newton steps.
 #'
-#' @return A function `f(p)` returning a length-3 numeric vector of
-#'   constraint residuals.
+#' @return A list with `p` (the probabilities), `th` (the fitted `theta`) and
+#'   `conv` (logical, whether the iteration converged).
 #'
 #' @keywords internal
-generate_eq = function(ages, mage){
-  sig=(max(ages)-min(ages))/5
-  function(p){
-    z1 = sum(p)-1       # constraint 1: sum to 1
-    thismean = sum(p*ages)
-    z2 = thismean - mage   # constraint 2: match user defined mean
-    this2cm = sum((ages-mage)^2 * p)
-    z3 = this2cm-sig^2  # constraint 3: match user defined second central moment
-    c(z1,z2,z3)  # z4
+tilt <- function(T,target,th,tol=1e-12,maxit=200){
+  prob = function(th){ s = drop(T%*%th); p = exp(s-max(s)); p/sum(p) }
+  dual = function(th){ s = drop(T%*%th); max(s) + log(sum(exp(s-max(s)))) - sum(th*target) }
+  conv = FALSE
+  for(i in 1:maxit){
+    p = prob(th)
+    mu = colSums(T*p)
+    H = crossprod(T*p,T) - tcrossprod(mu)   # covariance of T under p
+    step = tryCatch(solve(H,mu-target), error=function(e) NULL)
+    if(is.null(step)) break
+    k = 1; f0 = dual(th)
+    while(dual(th-k*step) > f0 && k > 1e-8) k = k/2
+    th = th - k*step
+    if(max(abs(k*step)) < tol){ conv = TRUE; break }
   }
+  list(p=prob(th), th=th, conv=conv)
 }
 
-#' Inequality constraint for log-concavity
+#' Maximum-entropy distribution with a given mean and variance
 #'
-#' Ensures the second difference of `log(p)` is non-positive, producing a
-#' unimodal (log-concave) distribution.
+#' Internal helper. On the integer support `x`, the maximum-entropy
+#' distribution with mean `m` and variance `v` is `p_x proportional to exp(a x + b x^2)`, a
+#' discretised truncated normal, which is unimodal (log-concave) when
+#' `b <= 0`. If `v` cannot be matched by a unimodal distribution with mean
+#' `m`, the mean is kept and the nearest attainable spread is used, with a
+#' warning.
 #'
-#' @param p Numeric vector of probabilities.
-#' @return Numeric vector of second differences of `log(p)`.
+#' @param x Integer vector. Consecutive possible durations (at least three).
+#' @param m Numeric scalar. Mean duration.
+#' @param v Numeric scalar. Variance of duration.
+#'
+#' @return Numeric vector of probabilities, one per element of `x`.
+#'
 #' @keywords internal
-ineq <- function(p) {
-  diff(log(p), differences=2)
+maxent_dur <- function(x,m,v){
+  n = length(x); z = x-m
+  msg = function(got) warning("stage duration: a standard deviation of ", signif(sqrt(v),3), " is not attainable with mean ", m, " on ", x[1], "-", x[n], "; mean kept, standard deviation set to ", signif(got,3))
+  if(m==x[1] || m==x[n]){   # only a point mass has its mean at the edge
+    if(v>0) msg(0)
+    return(as.numeric(x==m))
+  }
+  vmin = (m-floor(m))*(ceiling(m)-m)   # narrowest: the two integers around m
+  if(v<=vmin){
+    if(v<vmin) msg(sqrt(vmin))
+    p = numeric(n)
+    if(vmin==0) p[x==m] = 1 else { p[x==floor(m)] = ceiling(m)-m; p[x==ceiling(m)] = m-floor(m) }
+    return(p)
+  }
+  g = tilt(cbind(z),0,0)   # widest unimodal: b = 0, p proportional to exp(a x)
+  vg = sum(g$p*z^2)
+  if(v>=vg){
+    if(v>vg) msg(sqrt(vg))
+    return(g$p)
+  }
+  s = tilt(cbind(z,z^2),c(0,v),c(0,-1/(2*v)))
+  if(!s$conv) stop("could not find a stage duration distribution with mean ", m, " and standard deviation ", signif(sqrt(v),3), " on ", x[1], "-", x[n])
+  s$p
+}
+
+#' Stage duration distribution as plain vectors
+#'
+#' Internal. The computation behind [vari_dur()], returning a list instead of
+#' a data frame.
+#'
+#' @inheritParams vari_dur
+#'
+#' @return A list with `dur` (possible durations) and `prob` (their
+#'   probabilities).
+#'
+#' @keywords internal
+dur_pmf <- function(meand,mind,maxd,sdd=NULL){
+  dur = floor(mind):ceiling(maxd)
+  n = length(dur)
+  if(meand<dur[1] || meand>dur[n]) stop("mean stage duration must lie between the minimum and maximum duration")
+  if(is.null(sdd)) sdd = (dur[n]-dur[1])/5
+  prob = if(n==1) 1 else if(n==2) c(dur[2]-meand,meand-dur[1]) else maxent_dur(dur,meand,sdd^2)
+  list(dur=dur,prob=prob)
+}
+
+#' Duration distribution of each juvenile stage
+#'
+#' Internal. Converts the `t` argument of the MPM functions into one duration
+#' distribution per juvenile stage. A fixed integer duration is a point mass;
+#' a fixed non-integer duration is split between the two neighbouring
+#' integers; a variable duration uses [vari_dur()].
+#'
+#' @inheritParams init_input_check
+#'
+#' @return A list with `mean` (mean duration of each stage) and `pmf` (a list
+#'   with one element per stage, each a list with `dur` and `prob`).
+#'
+#' @keywords internal
+dur_dist <- function(t){
+  lo = if(ncol(t)>1) t[[2]] else floor(t[[1]])
+  hi = if(ncol(t)>1) t[[3]] else ceiling(t[[1]])
+  list(mean=t[[1]], pmf=lapply(seq_along(lo), function(s) dur_pmf(t[[1]][s],lo[s],hi[s])))
 }
 
 #' Compute maximum-entropy distribution for variable stage duration
 #'
-#' For a stage with a mean, minimum, and maximum duration, finds the
-#' probability distribution over integer ages at stage exit that maximizes
-#' entropy subject to matching the mean and a variance that approximately matches
-#' the min/max constraints. Results are
-#' cached with [memoise::memoise()] to avoid redundant optimization.
+#' For a stage with a mean, minimum, and maximum duration, returns the
+#' probability distribution over integer durations that maximizes entropy
+#' subject to matching the mean and a standard deviation. That distribution
+#' is `p_x proportional to exp(a x + b x^2)`, a discretised truncated normal, and `a` and
+#' `b` are found exactly by Newton's method.
+#'
+#' @details
+#' The standard deviation defaults to one fifth of the range of durations.
+#' Not every combination of mean and standard deviation is attainable by a
+#' unimodal distribution on the given range: for example, a mean equal to the
+#' minimum is only possible if the duration is always the minimum. In such
+#' cases the mean is kept, the closest attainable standard deviation is used,
+#' and a warning is issued.
+#'
+#' With only two possible durations the distribution is fixed by the mean,
+#' and `sdd` is ignored.
 #'
 #' @param meand Numeric. Mean stage duration (years).
 #' @param mind Numeric. Minimum stage duration (years).
 #' @param maxd Numeric. Maximum stage duration (years).
+#' @param sdd Numeric. Standard deviation of stage duration (years). Defaults
+#'   to one fifth of the range, `(ceiling(maxd) - floor(mind)) / 5`.
 #'
 #' @return A data frame with columns:
 #'   \describe{
-#'     \item{`dur`}{Integer stage-exit ages considered.}
-#'     \item{`prob`}{Probability of exiting the stage at each age.}
+#'     \item{`dur`}{Integer stage durations considered.}
+#'     \item{`prob`}{Probability of each duration.}
 #'   }
 #'
 #' @examples
 #' d <- vari_dur(meand=9, mind=5, maxd=12)
-#' plot(d$dur, d$prob, type="h", xlab="Age at exit", ylab="Probability")
+#' plot(d$dur, d$prob, type="h", xlab="Stage duration", ylab="Probability")
+#'
+#' # a wider distribution on the same range
+#' d2 <- vari_dur(meand=9, mind=5, maxd=12, sdd=2)
 #'
 #' @export
-vari_dur <- function(meand, mind, maxd){
-  dur <- floor(mind):ceiling(maxd)
-  if(length(dur)>2){
-    p0 = dnorm(dur,meand,(maxd-mind)/4) ; p0= p0/sum(p0)
-    bounds = cbind(rep(1e-9,length(dur)),rep(1-1e-9,length(dur)))
-    eq = generate_eq(dur,meand)
-    s = Rsolnp::solnp(pars=p0, fun = negent,
-                      eqfun = eq, eqB = c(0,0,0),
-                      ineqfun = ineq, ineqLB = rep(-1e9,length(dur)-2), ineqUB=rep(0,length(dur)-2),
-                      LB=bounds[,1],UB=bounds[,2], control = list(trace=0))   #
-    ret = data.frame(
-      dur=dur,
-      prob=s$pars
-      # cprob=pmax(0,pmin(1,c(s$pars[1], s$pars[2:length(dur)] / (1-cumsum(s$pars))[1:(length(dur)-1)]) ))
-    )
-  }else if(length(dur)==1){   # fixed duration
-    ret = data.frame(dur=dur,prob=1)
-  }else{   # if only two stages
-    ret = data.frame(
-      dur=dur,
-      prob=c((1-meand%%1),meand%%1)
-    )
-  }
-  return(ret)
+vari_dur <- function(meand, mind, maxd, sdd=NULL){
+  as.data.frame(dur_pmf(meand,mind,maxd,sdd))
 }
-vari_dur = memoise::memoize(vari_dur)

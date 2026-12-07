@@ -1,5 +1,21 @@
 # MPM (development version)
 
+* `vari_dur()` now finds the maximum-entropy duration distribution exactly. 
+  With a fixed mean and variance that distribution is 
+  `p_x proportional to exp(a x + b x^2)`, so only `a` and `b` are solved for, 
+  by Newton's method, instead of optimising every probability with `Rsolnp`. 
+  About 200 times faster. Probabilities differ from the previous ones by up to 
+  about 3e-4 (the optimiser stopped short of the optimum); lambda from 
+  `do_unroll()` changes by less than 1e-6.
+* `vari_dur()` gains `sdd`, the standard deviation of stage duration. The 
+  default is unchanged (one fifth of the range).
+* `vari_dur()` now warns when the requested standard deviation is not 
+  attainable with the requested mean (for example a mean equal to the 
+  minimum), keeps the mean and uses the nearest attainable spread. Previously 
+  it silently returned a distribution with a different mean. A mean outside 
+  the range is now an error.
+* `Rsolnp` and `memoise` are no longer imported.
+
 * New `lambda_mpm()` returns lambda for a `do_unroll()` matrix by solving the 
   Euler-Lotka equation directly, without an eigen-decomposition (about 50 
   times faster than `popbio::lambda()` on a 120 x 120 matrix).

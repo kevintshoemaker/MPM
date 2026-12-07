@@ -57,11 +57,9 @@
 #' @export
 do_unroll <- function(fys,js,as,f,t){
   init_input_check(fys,js,as,f,t)
-  if(ncol(t)==1 && any(t$dur%%1!=0)){     # accommodate non-integer stage durations...
-    t = data.frame(dur=t$dur,min=floor(t$dur),max=ceiling(t$dur))
-  }
+  d = dur_dist(t)    # distribution of the duration of each juvenile stage
   ns = nrow(t)    # number of juvenile stages
-  nj = sum(t[[ncol(t)]])    # oldest possible juvenile age
+  nj = sum(sapply(d$pmf, function(x) max(x$dur)))    # oldest possible juvenile age
   sen = ncol(as)>1
   na = if(sen) as$max_age else nj+1    # number of age classes
   ages = 1:na
@@ -75,10 +73,10 @@ do_unroll <- function(fys,js,as,f,t){
     ss = c(fys,js$mean,as$mean)
     for(s in 1:ns){
       nomin = is.na(js$min[s])    # ramp starts at the previous stage's survival
-      start = sum(t$dur[seq_len(s-1)])+1
-      these = start:(start+t$dur[s]-1)
+      start = sum(d$mean[seq_len(s-1)])+1
+      these = start:(start+d$mean[s]-1)
       r = ramp_fun(js$mean[s], if(nomin) ss[s] else js$min[s], ss[s+2],
-                   t$dur[s]+if(nomin) 2 else 1, include_first=!nomin)
+                   d$mean[s]+if(nomin) 2 else 1, include_first=!nomin)
       S[ages%in%these,s] = r
       S[ages<min(these),s] = r[1]
       S[ages>max(these),s] = r[length(r)]
@@ -86,25 +84,21 @@ do_unroll <- function(fys,js,as,f,t){
   }
 
   P = matrix(0,na,ns+1)    # fraction in each stage (cols) by age (rows)
-  if(ncol(t)>1){   # if variable stage durations
-    ent = c(1,rep(0,na-1))    # P(enter this stage at age x)
-    inst = rep(1,na)    # P(in this stage or a later one at age x)
-    for(s in 1:ns){
-      td = vari_dur(t[s,1],t[s,2],t[s,3])
-      nxt = rep(0,na)
-      for(a in which(ent>1e-15)){   # convolve entry age with stage duration
-        x = a+td$dur; ok = x<=na
-        nxt[x[ok]] = nxt[x[ok]] + ent[a]*td$prob[ok]
-      }
-      ent = nxt
-      stay = pmax(0,pmin(1,1-cumsum(ent)))    # P(not yet in the next stage)
-      P[,s] = inst*stay
-      inst = inst*(1-stay)
+  ent = c(1,rep(0,na-1))    # P(enter this stage at age x)
+  inst = rep(1,na)    # P(in this stage or a later one at age x)
+  for(s in 1:ns){
+    td = d$pmf[[s]]
+    nxt = rep(0,na)
+    for(a in which(ent>1e-15)){   # convolve entry age with stage duration
+      x = a+td$dur; ok = x<=na
+      nxt[x[ok]] = nxt[x[ok]] + ent[a]*td$prob[ok]
     }
-    P[,ns+1] = inst
-  }else{
-    P[cbind(ages,findInterval(ages,c(1,cumsum(t$dur)+1)))] = 1
+    ent = nxt
+    stay = pmax(0,pmin(1,1-cumsum(ent)))    # P(not yet in the next stage)
+    P[,s] = inst*stay
+    inst = inst*(1-stay)
   }
+  P[,ns+1] = inst
 
   m0 <- matrix(0,na,na)
   m0[cbind(2:na,1:(na-1))] = rowSums(S*P)[-na]    # survival by age

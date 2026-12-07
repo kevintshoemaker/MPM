@@ -3,6 +3,9 @@
 
 tol = 1e-12
 
+# variable-duration fixtures came from the Rsolnp optimiser, which stopped short of the exact optimum
+vtol <- function(sc) if(ncol(sc$dur)>1) 5e-6 else tol
+
 test_that("scenario matrices match the fixtures", {
   fx = readRDS(fixture_path("scenarios.rds"))
   # do_aas fixtures came from the old loop, now do_aas_iter(); do_aas() is compared in test-do_aas.R
@@ -11,8 +14,9 @@ test_that("scenario matrices match the fixtures", {
     old = fx$res[[fn]][[sn]]
     if(!is.matrix(old$mat)) next
     new = run_scen(funs[[fn]], fx$scens[[sn]])
-    expect_equal(new, old$mat, tolerance=tol, info=paste(fn,sn))
-    expect_equal(lam_or_na(new), old$lam, tolerance=tol, info=paste(fn,sn))
+    tl = if(fn=="do_unroll") vtol(fx$scens[[sn]]) else tol
+    expect_equal(new, old$mat, tolerance=tl, info=paste(fn,sn))
+    expect_equal(lam_or_na(new), old$lam, tolerance=tl, info=paste(fn,sn))
   }
 })
 
@@ -22,10 +26,11 @@ test_that("multi-stage do_unroll() scenarios match the fixtures", {
   ms = readRDS(fixture_path("scenarios_multistage.rds"))
   err = names(which(!sapply(fx$res$do_unroll, function(x) is.matrix(x$mat))))
   expect_setequal(err, names(ms))
-  for(sn in names(ms)){
+  # scen8 and scen9 ask for mean 3 on 1-3, which the old optimiser answered with mean 2.88
+  for(sn in setdiff(names(ms),c("scen8","scen9"))){
     new = run_scen(do_unroll, fx$scens[[sn]])
-    expect_equal(new, ms[[sn]]$mat, tolerance=tol, info=sn)
-    expect_equal(lam_or_na(new), ms[[sn]]$lam, tolerance=tol, info=sn)
+    expect_equal(new, ms[[sn]]$mat, tolerance=vtol(fx$scens[[sn]]), info=sn)
+    expect_equal(lam_or_na(new), ms[[sn]]$lam, tolerance=vtol(fx$scens[[sn]]), info=sn)
   }
 })
 
@@ -37,7 +42,7 @@ test_that("extra do_unroll() scenarios match the fixtures", {
   for(sn in names(fx$scens)){
     old = if(sn %in% names(fixed)) fixed[[sn]] else fx$res[[sn]]
     new = expect_no_warning(run_scen_w(do_unroll, fx$scens[[sn]]))
-    expect_equal(new, old$mat, tolerance=tol, info=sn)
+    expect_equal(new, old$mat, tolerance=vtol(fx$scens[[sn]]), info=sn)
   }
 })
 

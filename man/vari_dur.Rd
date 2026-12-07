@@ -4,7 +4,7 @@
 \alias{vari_dur}
 \title{Compute maximum-entropy distribution for variable stage duration}
 \usage{
-vari_dur(meand, mind, maxd)
+vari_dur(meand, mind, maxd, sdd = NULL)
 }
 \arguments{
 \item{meand}{Numeric. Mean stage duration (years).}
@@ -12,23 +12,40 @@ vari_dur(meand, mind, maxd)
 \item{mind}{Numeric. Minimum stage duration (years).}
 
 \item{maxd}{Numeric. Maximum stage duration (years).}
+
+\item{sdd}{Numeric. Standard deviation of stage duration (years). Defaults
+to one fifth of the range, \code{(ceiling(maxd) - floor(mind)) / 5}.}
 }
 \value{
 A data frame with columns:
 \describe{
-\item{\code{dur}}{Integer stage-exit ages considered.}
-\item{\code{prob}}{Probability of exiting the stage at each age.}
+\item{\code{dur}}{Integer stage durations considered.}
+\item{\code{prob}}{Probability of each duration.}
 }
 }
 \description{
-For a stage with a mean, minimum, and maximum duration, finds the
-probability distribution over integer ages at stage exit that maximizes
-entropy subject to matching the mean and a variance that approximately matches
-the min/max constraints. Results are
-cached with \code{\link[memoise:memoise]{memoise::memoise()}} to avoid redundant optimization.
+For a stage with a mean, minimum, and maximum duration, returns the
+probability distribution over integer durations that maximizes entropy
+subject to matching the mean and a standard deviation. That distribution
+is \verb{p_x proportional to exp(a x + b x^2)}, a discretised truncated normal, and \code{a} and
+\code{b} are found exactly by Newton's method.
+}
+\details{
+The standard deviation defaults to one fifth of the range of durations.
+Not every combination of mean and standard deviation is attainable by a
+unimodal distribution on the given range: for example, a mean equal to the
+minimum is only possible if the duration is always the minimum. In such
+cases the mean is kept, the closest attainable standard deviation is used,
+and a warning is issued.
+
+With only two possible durations the distribution is fixed by the mean,
+and \code{sdd} is ignored.
 }
 \examples{
 d <- vari_dur(meand=9, mind=5, maxd=12)
-plot(d$dur, d$prob, type="h", xlab="Age at exit", ylab="Probability")
+plot(d$dur, d$prob, type="h", xlab="Stage duration", ylab="Probability")
+
+# a wider distribution on the same range
+d2 <- vari_dur(meand=9, mind=5, maxd=12, sdd=2)
 
 }
