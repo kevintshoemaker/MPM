@@ -131,3 +131,37 @@ test_that("do_aas() and do_fas() use the mean of a duration table", {
   expect_warning(m <- do_aas(sc$fysurv, sc$jsurv, sc$asurv, sc$fec, tab), "mean durations")
   expect_equal(m, do_aas(sc$fysurv, sc$jsurv, sc$asurv, sc$fec, sc$dur))
 })
+
+test_that("fecundity by age reduces to constant fecundity", {
+  sc = gen_scen(0.45, 0.75, 0.96, 1.5, 9, FALSE)
+  m = do_unroll(sc$fysurv, sc$jsurv, sc$asurv, sc$fec, sc$dur)
+  expect_equal(do_unroll(sc$fysurv, sc$jsurv, sc$asurv, data.frame(age=5,fec=1.5), sc$dur), m)
+  long = do_unroll(sc$fysurv, sc$jsurv, sc$asurv, data.frame(age=c(10,30),fec=c(1.5,1.5)), sc$dur)
+  expect_equal(dim(long), c(30,30))
+  expect_equal(lambda_mpm(long), lambda_mpm(m), tolerance=1e-12)
+  expect_equal(r0_mpm(long), r0_mpm(m), tolerance=1e-12)
+})
+
+test_that("fecundity by age is interpolated and applies to adults only", {
+  sc = gen_scen(0.45, 0.75, 0.96, data.frame(age=c(25,5),fec=c(3,1)), 9, FALSE)
+  m = do_unroll(sc$fysurv, sc$jsurv, sc$asurv, sc$fec, sc$dur)
+  expect_equal(dim(m), c(25,25))
+  expect_equal(m[1,], c(rep(0,9), 1+2*(10:25-5)/20)*0.45)
+  expect_equal(m[25,25], 0.96)
+  lam = function(f) lambda_mpm(do_unroll(sc$fysurv, sc$jsurv, sc$asurv, f, sc$dur))
+  expect_true(lambda_mpm(m) > lam(1) && lambda_mpm(m) < lam(3))
+  sen = data.frame(mean=0.96,old_age=40,max_age=40)
+  ms = do_unroll(sc$fysurv, sc$jsurv, sen, data.frame(age=c(10,60),fec=c(1,6)), sc$dur)
+  expect_equal(dim(ms), c(40,40))
+  expect_equal(ms[1,40], (1+5*30/50)*0.45)
+})
+
+test_that("fecundity by age is checked, and refused by the stage-based methods", {
+  sc = gen_scen(0.45, 0.75, 0.96, 1.5, 9, FALSE)
+  un = function(f) do_unroll(sc$fysurv, sc$jsurv, sc$asurv, f, sc$dur)
+  expect_error(un(data.frame(age=c(10,10),fec=c(1,2))), "distinct")
+  expect_error(un(data.frame(age=10,fec=-1)), "negative")
+  expect_error(un(data.frame(age=10)), "'age' and 'fec'")
+  expect_error(do_aas(sc$fysurv, sc$jsurv, sc$asurv, data.frame(age=10,fec=1), sc$dur), "only supported by do_unroll")
+  expect_error(suppressWarnings(do_fas(sc$fysurv, sc$jsurv, sc$asurv, data.frame(age=10,fec=1), sc$dur)), "only supported by do_unroll")
+})

@@ -25,7 +25,8 @@
 #'   `old_age` equal to `max_age` for constant adult survival with a hard
 #'   maximum age. Only [do_unroll()] uses `old_age` and `max_age`.
 #' @param fec Numeric scalar. Annual fecundity: female offspring per adult
-#'   female per year, before first-year survival.
+#'   female per year, before first-year survival. For fecundity that changes
+#'   with age, a data frame with columns `age` and `fec` (see [do_unroll()]).
 #' @param dur Either a numeric vector of stage durations in years (one per
 #'   juvenile stage) or a data frame with one row per juvenile stage and
 #'   columns `dur` (mean), `min` and `max` for variable stage durations, and

@@ -20,6 +20,10 @@
 #' @param f Numeric scalar. Annual fecundity: female offspring produced per
 #'   adult female per year. Does **not** include first-year survival (that is
 #'   handled via `fys`); the fertility entries of the matrix are `f * fys`.
+#'   For fecundity that changes with age, [do_unroll()] also accepts a data
+#'   frame with columns `age` and `fec`: the fecundity of adults at those
+#'   ages, interpolated linearly in between and constant beyond the first
+#'   and last age listed.
 #' @param t Stage durations in years. Usually a data frame with one row per
 #'   juvenile stage: either one column (`dur`) for fixed duration, or three
 #'   columns (`dur`, `min`, `max`) for variable durations, where `dur` is the
@@ -71,14 +75,26 @@ init_input_check <- function(fys,js,as,f,t){
   if (is.na(as$mean) || !prob(as$mean)){
     stop("adult survival must be between 0 and 1")
   }
-  if (length(f)!=1) {
-    stop("fecundity must be a single value")
-  }
-  if (!is.numeric(f)){
-    stop("fecundity must be numeric")
-  }
-  if (is.na(f) || f<0){
-    stop("fecundity must not be negative")
+  if (is.data.frame(f)) {
+    if (!all(c("age","fec")%in%names(f)) || !is.numeric(f$age) || !is.numeric(f$fec) || nrow(f)==0 || anyNA(f$age) || anyNA(f$fec)){
+      stop("fecundity by age must be a data frame with numeric columns 'age' and 'fec'")
+    }
+    if (any(f$age<1 | f$age%%1!=0) || anyDuplicated(f$age)){
+      stop("the ages in a fecundity table must be distinct whole numbers of at least 1")
+    }
+    if (any(f$fec<0)){
+      stop("fecundity must not be negative")
+    }
+  } else {
+    if (length(f)!=1) {
+      stop("fecundity must be a single value")
+    }
+    if (!is.numeric(f)){
+      stop("fecundity must be numeric")
+    }
+    if (is.na(f) || f<0){
+      stop("fecundity must not be negative")
+    }
   }
   if (is.data.frame(t) && "prob"%in%names(t)) t = list(t)
   if (is.data.frame(t)) {

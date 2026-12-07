@@ -124,6 +124,7 @@ thistrans_aas <- function(s,l,t){
 #' @export
 do_aas <- function(fys,js,as,f,t){
   init_input_check(fys,js,as,f,t)
+  if(is.data.frame(f)) stop("fecundity by age is only supported by do_unroll()")
   ss = c(js[[1]],as$mean)   # join juv and adult survival rates
   n=length(ss); m0 <- matrix(0,n,n) ; m0[n,n] <- ss[n] ;  m0[1,n] <- f*fys    # construct init matrix
   d = dur_mean(t)

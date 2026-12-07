@@ -22,7 +22,11 @@ specify senescence and a maximum age.}
 
 \item{f}{Numeric scalar. Annual fecundity: female offspring produced per
 adult female per year. Does \strong{not} include first-year survival (that is
-handled via \code{fys}); the fertility entries of the matrix are \code{f * fys}.}
+handled via \code{fys}); the fertility entries of the matrix are \code{f * fys}.
+For fecundity that changes with age, \code{\link[=do_unroll]{do_unroll()}} also accepts a data
+frame with columns \code{age} and \code{fec}: the fecundity of adults at those
+ages, interpolated linearly in between and constant beyond the first
+and last age listed.}
 
 \item{t}{Stage durations in years. Usually a data frame with one row per
 juvenile stage: either one column (\code{dur}) for fixed duration, or three
@@ -85,6 +89,15 @@ and the mean is matched over the whole ages in that span. Individuals that
 enter the stage earlier or leave it later than that, which happens with
 variable durations, keep the survival at the nearer end of the ramp.
 
+\strong{Fecundity by age.} When \code{f} is a data frame with columns \code{age} and
+\code{fec}, an adult of a listed age has the listed fecundity. Between listed
+ages fecundity is interpolated linearly, and outside them it stays at the
+first or last value, so two rows describe a linear rise from one level to
+another. Individuals that are still juvenile at a given age do not
+reproduce, whatever the table says. Without a maximum age the matrix is
+extended to the last listed age, and the final class holds all older
+adults.
+
 \strong{Senescence.} When \code{as} has columns \code{old_age} and \code{max_age}, adults are
 unrolled by age, survival declines linearly from \code{mean} at \code{old_age} to 0
 at \code{max_age}, and no individual survives beyond \code{max_age}. Setting
@@ -115,6 +128,12 @@ lambda_mpm(mat7)
 # The same, with a wider spread of durations (standard deviation 2.5)
 dur_sd <- data.frame(dur=9, min=6, max=13, sd=2.5)
 lambda_mpm(do_unroll(scen7$fysurv, scen7$jsurv, scen7$asurv, scen7$fec, dur_sd))
+
+# Fecundity rising with age: 1 at age 10, 3 from age 25 onward
+fec_tab <- data.frame(age=c(10, 25), fec=c(1, 3))
+mat_f <- do_unroll(scen$fysurv, scen$jsurv, scen$asurv, fec_tab, scen$dur)
+dim(mat_f)
+lambda_mpm(mat_f)
 
 # A duration distribution given directly: one table per juvenile stage
 dur_tab <- list(data.frame(dur=7:10, prob=c(0.1, 0.4, 0.3, 0.2)))

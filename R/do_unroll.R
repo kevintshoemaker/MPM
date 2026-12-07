@@ -43,6 +43,15 @@
 #' enter the stage earlier or leave it later than that, which happens with
 #' variable durations, keep the survival at the nearer end of the ramp.
 #'
+#' **Fecundity by age.** When `f` is a data frame with columns `age` and
+#' `fec`, an adult of a listed age has the listed fecundity. Between listed
+#' ages fecundity is interpolated linearly, and outside them it stays at the
+#' first or last value, so two rows describe a linear rise from one level to
+#' another. Individuals that are still juvenile at a given age do not
+#' reproduce, whatever the table says. Without a maximum age the matrix is
+#' extended to the last listed age, and the final class holds all older
+#' adults.
+#'
 #' **Senescence.** When `as` has columns `old_age` and `max_age`, adults are
 #' unrolled by age, survival declines linearly from `mean` at `old_age` to 0
 #' at `max_age`, and no individual survives beyond `max_age`. Setting
@@ -85,6 +94,12 @@
 #' dur_sd <- data.frame(dur=9, min=6, max=13, sd=2.5)
 #' lambda_mpm(do_unroll(scen7$fysurv, scen7$jsurv, scen7$asurv, scen7$fec, dur_sd))
 #'
+#' # Fecundity rising with age: 1 at age 10, 3 from age 25 onward
+#' fec_tab <- data.frame(age=c(10, 25), fec=c(1, 3))
+#' mat_f <- do_unroll(scen$fysurv, scen$jsurv, scen$asurv, fec_tab, scen$dur)
+#' dim(mat_f)
+#' lambda_mpm(mat_f)
+#'
 #' # A duration distribution given directly: one table per juvenile stage
 #' dur_tab <- list(data.frame(dur=7:10, prob=c(0.1, 0.4, 0.3, 0.2)))
 #' lambda_mpm(do_unroll(scen7$fysurv, scen7$jsurv, scen7$asurv, scen7$fec, dur_tab))
@@ -96,7 +111,8 @@ do_unroll <- function(fys,js,as,f,t){
   ns = length(d$pmf)    # number of juvenile stages
   nj = sum(sapply(d$pmf, function(x) max(x$dur)))    # oldest possible juvenile age
   sen = ncol(as)>1
-  na = if(sen) as$max_age else nj+1    # number of age classes
+  ftab = is.data.frame(f)    # fecundity by age
+  na = if(sen) as$max_age else max(nj+1, if(ftab) f$age)    # number of age classes
   ages = 1:na
 
   S = matrix(c(js$mean,as$mean),na,ns+1,byrow=TRUE)    # survival by age (rows) within each stage (cols)
@@ -138,6 +154,7 @@ do_unroll <- function(fys,js,as,f,t){
 
   m0 <- matrix(0,na,na)
   m0[cbind(2:na,1:(na-1))] = rowSums(S*P)[-na]    # survival by age
+  if(ftab) f = if(nrow(f)>1) stats::approx(f$age,f$fec,ages,rule=2)$y else f$fec
   m0[1,] = P[,ns+1]*f*fys
   if(!sen) m0[na,na] <- as$mean
   m0

@@ -24,7 +24,8 @@ up to \code{old_age} and then declines linearly to 0 at \code{max_age}. Set
 maximum age. Only \code{\link[=do_unroll]{do_unroll()}} uses \code{old_age} and \code{max_age}.}
 
 \item{fec}{Numeric scalar. Annual fecundity: female offspring per adult
-female per year, before first-year survival.}
+female per year, before first-year survival. For fecundity that changes
+with age, a data frame with columns \code{age} and \code{fec} (see \code{\link[=do_unroll]{do_unroll()}}).}
 
 \item{dur}{Either a numeric vector of stage durations in years (one per
 juvenile stage) or a data frame with one row per juvenile stage and

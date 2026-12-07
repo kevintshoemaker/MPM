@@ -20,6 +20,9 @@
   list with one element per juvenile stage, each a single number or a data 
   frame with columns `dur` and `prob`, such as the output of `vari_dur()`. 
   `do_aas()` and `do_fas()` use its mean.
+* Fecundity can change with age in `do_unroll()`: `f` (`fec` in `gen_scen()`) 
+  can be a data frame with columns `age` and `fec`, interpolated linearly 
+  between the listed ages and constant beyond them.
 * The warning about an unattainable standard deviation is now shown once per 
   session for each distinct case, so a loop over many scenarios is not 
   flooded. `options(MPM.warn_once = FALSE)` restores a warning on every call.

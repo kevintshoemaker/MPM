@@ -22,7 +22,11 @@ specify senescence and a maximum age.}
 
 \item{f}{Numeric scalar. Annual fecundity: female offspring produced per
 adult female per year. Does \strong{not} include first-year survival (that is
-handled via \code{fys}); the fertility entries of the matrix are \code{f * fys}.}
+handled via \code{fys}); the fertility entries of the matrix are \code{f * fys}.
+For fecundity that changes with age, \code{\link[=do_unroll]{do_unroll()}} also accepts a data
+frame with columns \code{age} and \code{fec}: the fecundity of adults at those
+ages, interpolated linearly in between and constant beyond the first
+and last age listed.}
 
 \item{t}{Stage durations in years. Usually a data frame with one row per
 juvenile stage: either one column (\code{dur}) for fixed duration, or three
