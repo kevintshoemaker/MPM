@@ -154,3 +154,24 @@
   `memoise` are no longer used, and `popbio` is now only suggested (it
   is used in the tests).
 - Documentation was revised throughout.
+
+## MPM 0.2.0
+
+- Reimagined
+  [`do_unroll()`](https://kevintshoemaker.github.io/MPM/reference/do_unroll.md)
+  to allow survival ramp to start at the previous stage’s survival rate
+  OR at a user-specified minimum value.
+- Added
+  [`ramp_fun()`](https://kevintshoemaker.github.io/MPM/reference/ramp_fun.md)
+  as an exported function with full documentation.
+
+## MPM 0.1.0
+
+- Initial implementation of
+  [`do_unroll()`](https://kevintshoemaker.github.io/MPM/reference/do_unroll.md)
+  with ramp using maximum entropy distribution, monotonically increasing
+  or decreasing between fixed min and max survival with fixed mean.
+- Implemented
+  [`do_aas()`](https://kevintshoemaker.github.io/MPM/reference/do_aas.md),
+  [`do_fas()`](https://kevintshoemaker.github.io/MPM/reference/do_fas.md),
+  and supporting functions.
