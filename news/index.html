@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">MPM</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,9 +34,9 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="mpm-development-version">MPM (development version)<a class="anchor" aria-label="anchor" href="#mpm-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.3.0" id="mpm-030">MPM 0.3.0<a class="anchor" aria-label="anchor" href="#mpm-030"></a></h2>
 <div class="section level3">
-<h3 id="new-features-development-version">New features<a class="anchor" aria-label="anchor" href="#new-features-development-version"></a></h3>
+<h3 id="new-features-0-3-0">New features<a class="anchor" aria-label="anchor" href="#new-features-0-3-0"></a></h3>
 <ul><li><p>New vignette, “Getting started with MPM” (<code><a href="../articles/MPM.html">vignette("MPM")</a></code>), and a package website at <a href="https://kevintshoemaker.github.io/MPM/" class="uri">https://kevintshoemaker.github.io/MPM/</a>.</p></li>
 <li><p>New <code><a href="../reference/mpm.html">mpm()</a></code> builds a model in one call from plain numbers and returns the matrix with its inputs attached; printing it shows lambda, R0, generation time and life expectancy, and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns them. <code><a href="../reference/sens_mpm.html">sens_mpm()</a></code> accepts the result directly.</p></li>
 <li><p>New <code><a href="../reference/lambda_mpm.html">lambda_mpm()</a></code> returns lambda for a <code><a href="../reference/do_unroll.html">do_unroll()</a></code> matrix by solving the Euler-Lotka equation directly, without an eigen-decomposition (about 50 times faster than <code><a href="https://rdrr.io/pkg/popbio/man/lambda.html" class="external-link">popbio::lambda()</a></code> on a 120 x 120 matrix).</p></li>
@@ -50,7 +50,7 @@
 <li><p>The warning about an unattainable standard deviation is now shown once per session for each distinct case, so a loop over many scenarios is not flooded. <code>options(MPM.warn_once = FALSE)</code> restores a warning on every call.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="changes-that-affect-results-development-version">Changes that affect results<a class="anchor" aria-label="anchor" href="#changes-that-affect-results-development-version"></a></h3>
+<h3 id="changes-that-affect-results-0-3-0">Changes that affect results<a class="anchor" aria-label="anchor" href="#changes-that-affect-results-0-3-0"></a></h3>
 <ul><li>
 <code><a href="../reference/do_aas.html">do_aas()</a></code> now solves for lambda exactly, as the root of the Euler-Lotka equation, instead of iterating to a tolerance of 1e-6. Matrix entries change by up to about 1e-6 where the old loop converged. Inputs on which the old loop oscillated or hung (long juvenile stage with juvenile survival above adult survival) now return the correct matrix.</li>
 <li>
@@ -69,7 +69,7 @@
 <code><a href="../reference/ramp_fun.html">ramp_fun()</a></code> now stops if <code>y</code> is not a whole number of at least 2.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="bug-fixes-and-other-changes-development-version">Bug fixes and other changes<a class="anchor" aria-label="anchor" href="#bug-fixes-and-other-changes-development-version"></a></h3>
+<h3 id="bug-fixes-and-other-changes-0-3-0">Bug fixes and other changes<a class="anchor" aria-label="anchor" href="#bug-fixes-and-other-changes-0-3-0"></a></h3>
 <ul><li>
 <code><a href="../reference/do_unroll.html">do_unroll()</a></code> no longer errors when there is more than one juvenile stage (R &gt;= 4.2), or for a single one-year juvenile stage.</li>
 <li>
