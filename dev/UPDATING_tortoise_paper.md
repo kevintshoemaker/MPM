@@ -5,10 +5,11 @@ Loope, Hunter & Shoemaker, "Diagnosis for a declining tortoise: systematic bias
 or extinction debt?" (`submission_bundle_v2`: `00_functions.R`,
 `02_analysis.R`, `03_interspecific_figure.R`).
 
-Last checked 2026-12-06 against MPM at commit `cb317d1`. This file lives in
+Last checked 2026-12-08 against MPM 0.3.0 (tag `v0.3.0`). This file lives in
 the MPM repository (`dev/UPDATING_tortoise_paper.md`) and is updated with the
-code. The submitted analysis ran on `beb5568`. See "Pinning the MPM version" for what each
-reference contains.
+code. The submitted analysis ran on `beb5568`; the revised analysis ran on
+`cb317d1`, which gives the same matrices as 0.3.0 for every scenario in the
+paper. See "Pinning the MPM version" for what each reference contains.
 
 ## Short version
 
@@ -23,7 +24,7 @@ reference contains.
 - **Two optional updates are worth making:** use `lambda_mpm()` in place of
   `popbio::lambda()` (about 50 times faster on a 120 x 120 matrix), and use
   `r0_mpm()` for lifetime replacement (R0), which the revision now reports.
-- **Pin the MPM version** in the install line once a release tag exists.
+- **Pin the MPM version** in the install line: `ref = "v0.3.0"`.
 
 ## Verification against the cached lambda grid
 
@@ -234,13 +235,20 @@ whatever is on `main`:
 devtools::install_github("kevintshoemaker/MPM")
 ```
 
-For a reproducible bundle, install a fixed reference instead. No release tag
-exists yet; Kevin Shoemaker will create one for the paper to cite. Until then
-a commit hash or branch name works:
+For a reproducible bundle, install the release the paper cites, MPM 0.3.0:
 
 ```r
-devtools::install_github("kevintshoemaker/MPM", ref = "cb317d1")   # main on 2026-12-06
+devtools::install_github("kevintshoemaker/MPM", ref = "v0.3.0")
+packageDescription("MPM")[c("Version", "RemoteRef", "RemoteSha")]   # record what was installed
 ```
+
+The revised analysis was run on commit `cb317d1` (2026-12-06). All 17
+scenarios of `make_scenario_fns()` over the full 8,208-row grid were run with
+`cb317d1` and with 0.3.0 on 2026-12-08: lambda, the matrix dimension and the
+sum of the matrix entries are bit-for-bit identical. Moving the install line
+from `cb317d1` to `v0.3.0` therefore needs no rerun. The commits in between
+add functions and the option of fecundity by age; they do not touch a result
+for inputs that were already valid.
 
 | Reference | What it is | Paper numbers |
 |---|---|---|
@@ -249,13 +257,11 @@ devtools::install_github("kevintshoemaker/MPM", ref = "cb317d1")   # main on 202
 | `99b5710` | the above plus the faster `do_unroll()` and its bug fixes | as submitted |
 | `a045aae` | the above plus the exact `vari_dur()` | `ma = 7` variable-maturity rows change |
 | `769c8a6` | the above plus input validation and revised help | same as `a045aae` |
-| `cb317d1` | `main` on 2026-12-06: the above plus the `sd` column, duration tables and the ramp rule for non-integer durations | same as `a045aae` |
+| `cb317d1` | the version the revised analysis ran on: the above plus the `sd` column, duration tables and the ramp rule for non-integer durations | same as `a045aae` |
+| `v0.3.0` | MPM 0.3.0, the release to cite: the above plus generation time and the other life-history outputs, `sens_mpm()`, `mpm()`, fecundity by age, the vignette and website | identical to `cb317d1` |
 
-An unpinned install now gives `cb317d1` or later, and so the changed `ma = 7`
+An unpinned install gives `v0.3.0` or later, and so the changed `ma = 7`
 rows.
-
-Replace the hash with the tag name once it exists, and cite that tag in the
-paper.
 
 ## Things to leave alone unless you mean to change results
 
@@ -268,17 +274,14 @@ paper.
   update.
 - **`make_var_dur()`**, apart from a deliberate decision about `ma = 7`.
 
-## Open question on the variable-maturity scenarios
+## Spread of the variable-maturity scenarios (settled)
 
 `vari_dur()` sets the standard deviation of the duration distribution to
-**one fifth** of the range by default, while the paper's supplement is
-understood to describe it as one quarter of the range. The default has not
-been changed. Either the supplement text or the code should be brought into
-line before resubmission; Kevin Shoemaker is deciding which. With the new
-`sdd` argument the standard deviation is now explicit, and it can be set from
-the bundle by adding an `sd` column to the data frame `make_var_dur()`
-returns, without changing the MPM default. Either way, if it changes, every variable-maturity column will change and the
-cache must be rebuilt.
+**one fifth** of the range by default. The paper's supplement said one
+quarter and was corrected to one fifth on 2026-12-07; the default stays. The
+standard deviation can also be set from the bundle by adding an `sd` column
+to the data frame `make_var_dur()` returns, but doing so changes every
+variable-maturity column and the cache must then be rebuilt.
 
 ## Checklist for an agent applying this update
 

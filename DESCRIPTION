@@ -1,6 +1,6 @@
 Package: MPM
 Title: Matrix Population Models from Basic Life-History Information
-Version: 0.0.0.9000
+Version: 0.3.0
 Authors@R: 
     person("Kevin", "Shoemaker", , "kevintshoemaker@gmail.com", role = c("aut", "cre"))
 Description: Builds matrix population models from first-year, juvenile and
