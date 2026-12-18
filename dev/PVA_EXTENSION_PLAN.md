@@ -184,3 +184,252 @@ maintains.
 As of 2026-12-17 Barry has not been told about this plan. Kevin intends to write
 to him with it. Barry approves anything that goes into OpenPVA; no fork of his
 repository exists yet.
+
+## Update, 2026-12-18: status and tentative design decisions
+
+Added after a planning session in this repository. Everything in this section
+is **tentative**: agreed in discussion with Kevin, open to revision before code
+is written. Nothing here is implemented.
+
+### Status changes since 2026-12-17
+
+- Kevin wrote to Barry, Resit and Bob on 2026-12-17 with the plan, so the
+  "Status with Barry" section above is out of date. Barry has not yet answered
+  whether a population-based option belongs inside OpenPVA or in a companion
+  package.
+- Resit replied on 2026-12-18: separate the transition and reproduction
+  matrices, and meet online in January or February 2027. Discussion points for
+  that meeting are in
+  `E:\Dropbox\My collaborations\Resit\OpenPVA\MEETING_DISCUSSION_POINTS.md`.
+- The tortoise model has no year-to-year environmental variation in vital
+  rates, has made dispersal type 2 its primary model, and added density
+  dependence type 3 (see its `UPDATES.md`).
+
+### Order of work
+
+1. Vectorised rate builders (the structural change; details below).
+2. Stochastic projection with demographic stochasticity only. Decided
+   2026-12-18; this settles the question left open under "Step 1" above.
+3. Kernel construction (may ship alongside 2).
+4. Lattice standard and dispersal application, once the tortoise dispersal and
+   density-dependence choices settle.
+5. OpenPVA adapter, kept as a script or vignette until Barry answers.
+
+The first commit of any of this sets the version to `0.3.0.9000` and opens a
+development heading in `NEWS.md`.
+
+### The rate table
+
+A plain list describing `n` rate sets over `C` classes. Survival/transition and
+reproduction are kept separate, and primitives are stored, not only products.
+
+| Element | Shape | Meaning |
+|---|---|---|
+| `surv` | n x C | survival of each class |
+| `advance` | n x C | fraction of survivors that move up one class |
+| `frac_repro` | n x C | share of the class that breeds |
+| `fec` | n x C | fecundity of a breeder, before first-year survival |
+| `fys` | n | first-year survival |
+| `lambda_ref` | n | AAS only: the growth rate the advance fractions assume |
+
+- The matrix of a row: diagonal `surv (1 - advance)`, subdiagonal
+  `surv * advance`, first row `frac_repro * fec * fys`.
+- This "chain" form (stay, or move up one class) covers every matrix MPM builds
+  now. Names `advance` and `frac_repro` replace the earlier `move` and `mature`
+  (Kevin, 2026-12-18; `move` would clash with dispersal).
+- The lambda of a row's actual matrix always comes from a vectorised lambda
+  function, never from `lambda_ref`.
+- **Under discussion:** whether to generalise the chain from the start so that
+  true stage matrices (size classes, skipping) fit the same object. See
+  "Stage matrices" below.
+
+Other points:
+
+- **Rows are rate sets.** A row can be any population, year or replicate. The
+  projection takes an index mapping populations to rows, so cells with the same
+  rates share a row.
+- **Fixed size for unrolled models.** All rows get the largest number of
+  classes any row needs; shorter juvenile periods are padded with adult age
+  classes. Lambda and R0 are unchanged by padding.
+- **Input:** one data frame, one row per rate set, fixed column names `fys`,
+  `js1`, `js2`, ..., `as`, `f`, `dur1`, `dur2`, ...; optional `js1_min`,
+  `dur1_min`, `dur1_max`, `dur1_sd`, `old_age`, `max_age`. These names are what
+  correlation matrices and loadings will refer to.
+- **Helpers:** a constructor with the `gen_scen()` argument names, a converter
+  from a `gen_scen()` list or `mpm` object, and a checker that reports problems
+  by row and column.
+- **Fecundity by age:** a table of relative fecundity by age shared by all
+  rows, multiplied by each row's `f`. Per-row tables can come later without
+  changing the object. AAS keeps refusing a fecundity table.
+- **AAS advance fraction from expected rates.** The builder takes expected
+  (noise-free) rates, which set the advance fraction and `lambda_ref`, and
+  realised rates, which set survival and fecundity. With no noise the two are
+  the same and the current tortoise calculation is reproduced. Where expected
+  rates trend, the fraction follows the trend.
+- **`do_fas()`** gets no vectorised form and no further development.
+- **`do_unroll()` refactor (not yet answered by Kevin):** move the
+  survival-by-age and stage-share code into an internal function used by both
+  `do_unroll()` and the vectorised builder, with the fixtures confirming
+  identical output.
+
+Tests planned: each row's matrix equals `do_aas()` or `do_unroll()` to 1e-12
+over the existing fixtures (the tortoise grid built in one call); the AAS
+builder matches the tortoise model's `do_aas_exact_vec()` row by row; padded
+rows keep lambda and R0; a speed benchmark on 327,000 rows.
+
+### Environmental stochasticity (design only; not in the first releases)
+
+- Variation acts on vital rates that go into the builders, never on matrix
+  entries.
+- Deviates are a plain array of standard normals indexed by year, population
+  and rate. Correlation among rates: a correlation matrix or loadings on one
+  "good year" factor. Over time: AR(1). Over space: a matrix for a few
+  populations; a regional factor or kernel-smoothed noise for a lattice.
+- **Quantile mapping on the natural scale** (Kevin agreed 2026-12-18): the user
+  gives a mean and standard deviation; `u = pnorm(z)`; survival from a beta,
+  fecundity from a log-normal or gamma.
+- The correlation entered is that of the normal scores. Estimating from data
+  uses the rank correlation, converted by `rho = 2 sin(pi rho_S / 6)`.
+  Hand-entered values are documented as such and not adjusted.
+- **Input from yearly matrices:** users give matrices already split into
+  survival/transition and fertility; vital rates are backed out and summarised,
+  with sampling variance subtracted where it is known. Resampling whole
+  observed years was rejected (Kevin, 2026-12-18): too few years in most
+  studies.
+- Parameter uncertainty uses the same mechanism, one draw per replicate.
+
+### Stage matrices (raised 2026-12-18, under discussion)
+
+The Lahontan cutthroat trout PVA (`G:\My Drive\LCT PVA`, code in
+`LCT_Rcode\00_LCT_Functions.R`) is a second case study: four size classes per
+sex, growth that can skip a class, fecundity by size, recruits split between
+female and male classes, a few named populations (lake and stream reaches) with
+class-specific movement, and rates driven by covariates and posterior draws.
+
+Agreed by Kevin on 2026-12-18 (tentative, like the rest of this section): the
+rate table accommodates true stage matrices from the start. This supersedes
+the `advance` element in the table above.
+
+- Replace the single `advance` fraction with destination probabilities over a
+  small set of class offsets (for example stay, +1, +2), stored as
+  rows x classes x offsets, summing to 1 for each class. The chain is the case
+  with offsets stay and +1, so nothing is lost and no second object type is
+  needed.
+- Add a newborn allocation: the share of recruits entering each class.
+- Test data taken from the trout model must be synthetic: the Summit Lake
+  Paiute Tribe's estimates and posterior draws do not go into this repository.
+
+Proposed, not yet agreed:
+
+- A general constructor from survival, conditional transition probabilities
+  and fecundity by class. It is the same decomposition needed for yearly
+  matrices above.
+- Life-history outputs for general stage models from the separated parts
+  (R0, life expectancy and generation time from the fundamental matrix).
+
+### Census timing (raised 2026-12-18, under discussion)
+
+Kevin's inclination: the pre-breeding census stays the core format; helper
+functions convert post-breeding (and perhaps mid-year) models to it.
+
+### Structure audit, 2026-12-18 (proposed; awaiting Kevin)
+
+An audit of the rate table against every current and planned feature led to
+three proposed refinements. None is agreed yet.
+
+1. **Explicit destinations instead of offsets.** Store an integer matrix `to`
+   (classes x D, shared by all rows) naming up to D destination classes for
+   each class, and `prob` (rows x classes x D). Offsets are the special case
+   `to = class + offset`. This also covers a jump from any juvenile age to a
+   single adult class, sex blocks, and breeder/non-breeder states, with D
+   staying at 2 or 3.
+2. **Newborn classes.** `born_into` (K class indices) and `born_share`
+   (rows x K), with first-year survival allowed per newborn class. Reserved,
+   not built: shares that depend on the parent's class.
+3. **Class labels.** Per-class attributes (age, stage, sex) so that outputs,
+   dispersal eligibility and ceilings can refer to groups of classes.
+
+A finding about `do_unroll()` with variable durations. It pools juveniles and
+adults of the same age, taking the adult share of each age from the duration
+distribution alone. A model that tracks juveniles and adults separately
+(each juvenile matures with the hazard implied by the duration distribution)
+gives the same lambda when juvenile and adult survival are equal, and a
+slightly different one otherwise:
+
+| js | as | dur (min, max) | `do_unroll()` | tracked |
+|---|---|---|---|---|
+| 0.75 | 0.95 | 9 (6, 13) | 1.018846 | 1.020578 |
+| 0.85 | 0.85 | 9 (6, 13) | 1.033748 | 1.033748 |
+| 0.50 | 0.95 | 9 (6, 13) | 0.953634 | 0.954524 |
+| 0.75 | 0.97 | 17 (12, 22) | 0.971413 | 0.971550 |
+| 0.95 | 0.60 | 9 (6, 13) | 1.123973 | 1.120993 |
+
+Script: scratch only, not kept. `do_unroll()` is frozen and is not to be
+changed; whether this is an approximation or the intended definition is
+Kevin's call. A tracked-maturity builder would be an addition. It fits the
+rate table with refinement 1 and would also give a real maturation event (for
+ceilings), adult-only dispersal, fecundity by years since maturity, and no
+"un-maturing" when age at maturity changes over time.
+
+### Decisions and OpenPVA translation audit, 2026-12-18 (later the same day)
+
+- **Agreed by Kevin:** explicit destination classes (`to`, `prob`) in place of
+  offsets. D is the largest number of destinations any class has; there is no
+  cap on it (D = C is a full matrix).
+
+Audit against OpenPVA 2.4.1 (`R/processes_demography.R`, `R/life_table.R`).
+Proposed, awaiting Kevin:
+
+- **Rate table to individuals: always possible.** Each individual carries a
+  class index (and a patch). Survival is `surv[class]`, a transition process
+  draws the destination from `prob`, and reproduction maps one to one:
+  `frac_repro` is OpenPVA's `breeding_probability`, `fec` its `litter_size`
+  mean, `born_share` its `offspring_sex`, and `fys` the survival of age-0
+  animals. A translator can generate the process list from a rate table.
+- **Individuals to rate table: only for class-structured models**, those
+  whose rates depend on class fields, environment globals and abundance.
+  Pedigree, inbreeding, mate availability, kinship limits, markers and
+  continuous individual traits have no count equivalent. For the
+  class-structured subset the table can be read off by evaluating the
+  model's rate functions on one synthetic individual per class.
+- **Recruits in three draws**, to equal OpenPVA in distribution: breeders
+  binomial on `frac_repro`, births Poisson on breeders x `fec`, first-year
+  survivors binomial on `fys`. A single lumped Poisson is not the same
+  distribution when `frac_repro` < 1. With `frac_repro = 1` and `fys = 1`
+  (the tortoise model) it reduces to the single Poisson draw.
+- **The projection returns event tallies** (breeders, births, deaths by
+  class) as well as the new state, so OpenPVA's events and census can be
+  filled in.
+- **Comparisons are statistical.** OpenPVA draws one uniform per individual;
+  counts use binomials. Means and variances agree; random streams do not.
+- **Pooled maturity does not translate.** As individuals, a pooled age class
+  means each animal breeds with probability equal to the adult share of its
+  age, independently each year. The tracked form (a persistent mature state
+  and a maturation hazard) is the natural individual-based model.
+- Not matched: OpenPVA's `ceiling_process` removes individuals above
+  capacity, a different rule from a maturation cap; OpenPVA has a variable
+  time step (`dt`), MPM is annual; OpenPVA has no kernel dispersal.
+
+Maturity (agreed by Kevin, 2026-12-18): keep both forms as builders into the
+same rate table. Pooled stays the definition of `do_unroll()`. Tracked is an
+added builder, recommended for stochastic and spatial projection when
+durations vary. The two are identical when every duration is a fixed whole
+number. Rule of thumb: a schedule by age (survival ramp, senescence,
+fecundity by age) can be pooled; a state in which animals of the same age
+differ and which affects rates or processes needs its own classes.
+
+### Agreed by Kevin, 2026-12-18 (end of session)
+
+These were listed above as proposed or awaiting Kevin; all three are now
+agreed (tentative, like the rest of this update).
+
+- Newborn classes and shares (`born_into`, `born_share`, first-year survival
+  per newborn class) and class labels (age, stage, sex).
+- Recruits drawn in three steps (breeders, births, first-year survivors), and
+  a projection that returns event tallies with the new state.
+- Refactor `do_unroll()` internally so the vectorised builder shares its
+  code. `do_unroll()` becomes a thin wrapper; every fixture must still match
+  at its current tolerance, and any difference is reported before going on.
+
+Still open: function names (to be proposed with the rate-table object), and
+whether the tracked-maturity builder ships in the first release or the second.
