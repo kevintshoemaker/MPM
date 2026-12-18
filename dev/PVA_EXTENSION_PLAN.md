@@ -449,3 +449,78 @@ combined matrix with a message saying why; it takes optional `frac_repro` and
 vital rates. Later builders and helpers should follow the same line.
 
 Next: the vectorised AAS builder.
+
+### Input from the trout project, 2026-12-18
+
+The trout thread wrote a note for this one (now at
+`dev/NOTES_ARCHIVE/LCT_NOTE_2026-12-18.md`, untracked). That project rebuilt
+its simulator the same day around a rate table in this layout, with a local
+`project_rates()` (one multinomial per class, stepwise recruits, event tally)
+that can serve as a reference for equivalence tests on made-up inputs. Its
+`to` matrix fills unused slots with a repeated class at probability 0; MPM
+uses `NA` and refuses a repeated destination, so its handoff must say so.
+
+Already covered here: the general constructor (`rate_table()`, built); a
+validator run by default (built; a newborn share that does not sum to 1 is an
+error, so "not recruited" must go into `fys` or `fec`); `frac_repro` apart
+from `fec` with breeders in the tally (agreed); class labels (agreed); rates
+built by the user's own function from each year's covariates (the design);
+one posterior draw per replicate for all parameters (the design).
+
+Adopted into the plan:
+
+- **Lambda, R0, generation time and stable structure for any rate table**
+  move up: the trout model needs them and still calls `popbio::lambda()`.
+- **Tests for the projection:** exact conservation when nothing dies or is
+  born; survivor variance equal to the binomial variance; mean of many
+  projections equal to matrix times abundance; a seeded reference run; the
+  made-up trout table as a fixture beside the tortoise ones.
+- **Empirical marginals in quantile mapping.** The trout model resamples the
+  fitted year effects of one rate. Mapping `pnorm(z)` to a quantile of a set
+  of estimated values does this inside the agreed design and keeps the
+  correlation among rates. It is different from resampling whole years.
+- **A worked example of covariate-driven rates** (covariates drawn each year,
+  rate sets built from them), in place of a new feature.
+- **Later process functions:** removal of a fixed number of animals without
+  replacement (multivariate hypergeometric); ceilings on a labelled group of
+  classes and on recruits; a population lost in a catastrophic year (a rate
+  set with survival 0, tied to the same covariate draw).
+
+For discussion with Kevin (not decided):
+
+1. **Release order.** The trout project could adopt a tagged release if one
+   exists in time for its own schedule. It needs the general constructor
+   (done), general lambda and the stochastic projection.
+   The tortoise model needs the AAS builder and the projection. Neither needs
+   the vectorised unrolled builder or the tracked-maturity builder first.
+   Suggested order: AAS builder, general life-history outputs, stochastic
+   projection, release; unrolled and tracked builders after.
+   **Kevin, 2026-12-18: do not plan around the trout schedule for now. Keep the
+   original order of work and revisit in January or February 2027.**
+2. **Movement among a few named populations**, as a step of its own and
+   before lattice kernels: a probability by class and origin-destination
+   pair, one multinomial per class and origin. Related: recruits of one
+   population allocated to others at birth, which means the three recruit
+   draws must be usable as separate steps (births, allocation, first-year
+   survival of the destination).
+3. **Survival that depends on whether the animal bred.** An optional second
+   survival column for breeders, used after the breeder draw; the matrix uses
+   the weighted average. The alternative is breeder and non-breeder classes.
+4. **`prob_from_logits()`**: a helper that turns a baseline and effects into
+   destination probabilities with an explicit reference option, so effects
+   cannot cancel in the softmax, an easy mistake to make by hand.
+5. **First-year survival as named steps** (egg to hatch, hatch to age 1), for
+   reporting and sensitivity; the matrix needs only the product.
+6. **A mask of active classes per population**, in place of survival 0 in
+   unused classes.
+
+### Status at the end of 2026-12-18
+
+Built on branch `pva-extension` (not pushed): the rate table (`rate_table()`,
+`rate_matrix()`, `rates_from_matrix()`) and the vectorised AAS builder
+`rates_aas()` (name approved by Kevin; each row equals `do_aas()` to 1e-12,
+matches the tortoise model's `do_aas_exact_vec()` to 1e-10, and takes 1.5 s
+for 327,017 rows against 1.2 s for that function).
+
+Next: the internal refactor of `do_unroll()` and the vectorised unrolled
+builder. Not started.

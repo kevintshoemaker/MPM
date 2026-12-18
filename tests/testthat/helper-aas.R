@@ -14,3 +14,28 @@ do_aas_iter <- function(fys,js,as,f,t,tol=1e-6,maxit=1000){
   if(dif>tol) warning("do_aas_iter() did not converge in ", maxit, " iterations")
   m0
 }
+
+# Tortoise model's vectorised AAS ---------------------------------
+# do_aas_exact_vec() from the gopher tortoise range-wide PVA (K. Loope, 2026-11-17), copied unchanged; for tests only
+
+do_aas_exact_vec <- function(js,as,f,t,tol=1e-12,maxit=100){
+  n <- max(length(js),length(as),length(f),length(t))
+  js <- rep_len(js,n); as <- rep_len(as,n); f <- rep_len(f,n); t <- rep_len(t,n)
+  rhs <- f*js^t
+  if(any(!is.finite(rhs)) || any(!is.finite(as)) || any(rhs < 0) || any(as < 0))
+    stop("do_aas_exact_vec: inputs must be finite and non-negative (",sum(!is.finite(rhs) | !is.finite(as))," cells not finite)")
+  lam <- as + rhs^(1/(t+1))     # at or above the root, so Newton descends onto it
+  pos <- lam > 0
+  step <- numeric(n)
+  for(i in 1:maxit){
+    step[pos] <- ((lam^t*(lam-as) - rhs) / ((t+1)*lam^t - as*t*lam^(t-1)))[pos]
+    lam <- lam - step
+    if(max(abs(step)) < tol) break
+  }
+  if(any(!is.finite(lam)) || max(abs(step)) > 1e-8)
+    stop("do_aas_exact_vec: lambda did not converge in ",sum(!is.finite(lam) | abs(step) > 1e-8)," cells")
+  sl <- js/lam
+  # gam = fraction of juvenile survivors that mature; 1/t is the limit at sl == 1
+  gam <- ifelse(sl==1, 1/t, (sl^(t-1)*(1-sl)) / (1-sl^t))
+  data.frame(stay=js*(1-gam), mature=js*gam, fec=f, adsurv=as, lambda=lam)
+}

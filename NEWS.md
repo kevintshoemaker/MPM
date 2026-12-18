@@ -11,6 +11,12 @@
   a matrix with the two added together is not accepted. This is groundwork 
   for stochastic projection and does not change any existing function.
 
+* New `rates_aas()` is `do_aas()` for many populations, years or replicates 
+  at once: a data frame with one row of vital rates per rate set in, a rate 
+  table out. Each row gives the same matrix as `do_aas()`. An optional second 
+  data frame of expected rates sets the fractions that move between stages, 
+  so that yearly variation acts on survival and fecundity only.
+
 * Kevin Loope is now an author of the package.
 
 # MPM 0.3.0
