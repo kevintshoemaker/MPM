@@ -1,8 +1,9 @@
 Package: MPM
 Title: Matrix Population Models from Basic Life-History Information
-Version: 0.3.0
+Version: 0.3.0.9000
 Authors@R: 
-    person("Kevin", "Shoemaker", , "kevintshoemaker@gmail.com", role = c("aut", "cre"))
+    c(person("Kevin", "Shoemaker", , "kevintshoemaker@gmail.com", role = c("aut", "cre")),
+      person("Kevin", "Loope", role = "aut"))
 Description: Builds matrix population models from first-year, juvenile and
     adult survival, fecundity and stage durations. Supports variable stage
     durations, survival ramps within juvenile stages, fecundity that changes

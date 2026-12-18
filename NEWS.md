@@ -1,3 +1,7 @@
+# MPM (development version)
+
+* Kevin Loope is now an author of the package.
+
 # MPM 0.3.0
 
 ## New features

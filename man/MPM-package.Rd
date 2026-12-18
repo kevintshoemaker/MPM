@@ -51,5 +51,10 @@ Useful links:
 \author{
 \strong{Maintainer}: Kevin Shoemaker \email{kevintshoemaker@gmail.com}
 
+Authors:
+\itemize{
+  \item Kevin Loope
+}
+
 }
 \keyword{internal}
