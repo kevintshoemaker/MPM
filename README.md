@@ -5,6 +5,8 @@
 [![R-CMD-check](https://github.com/kevintshoemaker/MPM/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/kevintshoemaker/MPM/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
+By Kevin Shoemaker and Kevin Loope.
+
 MPM builds matrix population models from the information wildlife ecologists 
 usually have: first-year survival, juvenile survival, adult survival, 
 fecundity, and the age at maturity. It supports survival that ramps up 
