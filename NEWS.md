@@ -1,5 +1,16 @@
 # MPM (development version)
 
+* New `rate_table()` holds the vital rates of many populations, years or 
+  replicates at once, with survival and transitions kept apart from 
+  reproduction. It holds any stage-, size- or age-structured model: each 
+  class lists the classes a survivor can move to, so growth can skip classes, 
+  and newborns can be split among classes (for example by sex). 
+  `rate_matrix()` returns the projection matrix of one rate set, whole or in 
+  its two parts. `rates_from_matrix()` builds a rate table from matrices that 
+  are already split into a survival/transition part and a reproduction part; 
+  a matrix with the two added together is not accepted. This is groundwork 
+  for stochastic projection and does not change any existing function.
+
 * Kevin Loope is now an author of the package.
 
 # MPM 0.3.0

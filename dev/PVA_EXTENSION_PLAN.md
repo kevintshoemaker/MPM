@@ -433,3 +433,19 @@ agreed (tentative, like the rest of this update).
 
 Still open: function names (to be proposed with the rate-table object), and
 whether the tracked-maturity builder ships in the first release or the second.
+
+### Rate-table object built, 2026-12-18
+
+`R/rate_table.R` and `tests/testthat/test-rate_table.R`. Kevin approved the
+names `rate_table()`, `rate_matrix()` and `rates_from_matrix()`; all three are
+exported. `check_rate_table()` is internal.
+
+Kevin's position (2026-12-18): MPM is opinionated about keeping reproduction
+apart from survival and transitions, because PVA needs them separate even
+though most published matrices add them together. Consequences so far:
+`rates_from_matrix()` requires `U` and `F` separately and refuses a single
+combined matrix with a message saying why; it takes optional `frac_repro` and
+`fys` to split fertility further; the help pages steer users to building from
+vital rates. Later builders and helpers should follow the same line.
+
+Next: the vectorised AAS builder.

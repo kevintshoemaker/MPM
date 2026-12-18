@@ -23,6 +23,14 @@ reference:
   - repro_value_mpm
   - life_expect_mpm
   - sens_mpm
+- title: Rate tables
+  desc: >
+    Survival, transitions and reproduction kept apart, for many populations,
+    years or replicates at once. The basis for simulating populations.
+  contents:
+  - rate_table
+  - rates_from_matrix
+  - rate_matrix
 - title: Building blocks
   contents:
   - vari_dur
