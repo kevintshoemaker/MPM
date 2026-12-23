@@ -107,6 +107,23 @@
 #' @export
 do_unroll <- function(fys,js,as,f,t){
   init_input_check(fys,js,as,f,t)
+  v = unroll_ages(fys,js,as,f,t)
+  unname(rate_matrix(rates_age(v$surv,v$mature,v$fec,fys,v$loop,check=FALSE)))
+}
+
+#' Rates by age from stage inputs
+#'
+#' Internal helper for [do_unroll()]. Turns survival by stage, stage
+#' durations, ramps, senescence and fecundity into three vectors over whole
+#' ages, for [rates_age()].
+#'
+#' @inheritParams init_input_check
+#'
+#' @return A list with `surv`, `mature` and `fec` (one value per age) and
+#'   `loop` (`TRUE` when there is no maximum age).
+#'
+#' @keywords internal
+unroll_ages <- function(fys,js,as,f,t){
   d = dur_dist(t)    # distribution of the duration of each juvenile stage
   ns = length(d$pmf)    # number of juvenile stages
   nj = sum(sapply(d$pmf, function(x) max(x$dur)))    # oldest possible juvenile age
@@ -152,10 +169,8 @@ do_unroll <- function(fys,js,as,f,t){
   }
   P[,ns+1] = inst
 
-  m0 <- matrix(0,na,na)
-  m0[cbind(2:na,1:(na-1))] = rowSums(S*P)[-na]    # survival by age
+  sv = rowSums(S*P)    # survival by age
+  if(!sen) sv[na] = as$mean
   if(ftab) f = if(nrow(f)>1) stats::approx(f$age,f$fec,ages,rule=2)$y else f$fec
-  m0[1,] = P[,ns+1]*f*fys
-  if(!sen) m0[na,na] <- as$mean
-  m0
+  list(surv=sv, mature=P[,ns+1], fec=rep_len(f,na), loop=!sen)
 }
