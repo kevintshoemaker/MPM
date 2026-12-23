@@ -751,3 +751,44 @@ Consequences:
 give this full flexibility. The new front end should: survival, maturity and
 fecundity as curves by age that the user sets independently of one another.
 A requirement for the front end for functions of age.
+
+**Kevin, 2026-12-23:** the builder for survival that depends on reproductive
+state is written with the stochastic projection. He considers it an
+important feature for population projections, and it may become a priority
+for the trout model, so the projection should be designed with it in mind
+from the start (breeders drawn first, then survival drawn separately for
+breeders and non-breeders). The representation (a second survival column, or
+breeder and non-breeder classes) is not decided.
+
+**Kevin, 2026-12-23:** movement among a few named populations is built
+before lattice kernels: a probability by class and origin-destination pair,
+one multinomial per class and origin so animals are conserved. Built with or
+just after the stochastic projection. The lattice later supplies the same
+step with probabilities in a sparse form. The three recruit draws stay
+usable as separate steps, so recruits can be allocated among populations
+between births and first-year survival.
+
+**Kevin, 2026-12-23:** a helper from logits to destination probabilities is
+added to the input helpers (after the builders). Baseline logits by class
+and destination, effects, and a named reference destination; effects go to
+the non-reference destinations only, and an effect supplied for the
+reference is an error; output in the shape of `prob`, for one rate set or
+many. Multinomial-logit form only; a chain of conditional steps is added if
+a case study needs it. The name (`prob_from_logits()` in the trout note)
+still needs approval.
+
+**Kevin, 2026-12-23:** first-year survival may be held as named steps. An
+optional element of the rate table, one column per step (for example egg to
+hatch, hatch to age 1); `fys` stays as it is and must equal the product of
+the steps when they are given, which the checker enforces. Designed with the
+projection, where allocation among populations, a ceiling on recruits or a
+year effect can act on or between single steps. Existing functions need only
+the product and do not change. The element's name is not decided.
+
+**Kevin, 2026-12-23:** the mask of active classes is deferred; revisit when
+the movement step and the projection's inputs are designed (the mask belongs
+to populations, which the rate table does not hold). In its place the
+projection and the movement step must check for survivors arriving in a
+class whose survival is 0 in that rate set (growth into an unused class, or
+movement into a population where the class does not occur), and warn or
+stop.
