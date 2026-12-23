@@ -709,3 +709,45 @@ Next: the vectorised unrolled builder (a vectorised `unroll_ages()` feeding
 **Kevin, 2026-12-23:** the repository may mention the trout project and the
 tribe, as long as it holds no data and no sensitive information about that
 project.
+
+### Pooled maturity is a model choice, not an approximation (Kevin, 2026-12-23)
+
+Kevin wrote `do_unroll()` this way on purpose. "Adult" means sexually
+mature. Maturity and survival are not necessarily linked in the individual:
+reaching maturity need not move an animal to a set adult survival rate, and
+the survival ramp need not follow the maturation ramp.
+
+This corrects the wording used above since 2026-12-18 ("issue", "finding",
+"not exactly the share among survivors"). Read as Kevin intends, survival in
+`do_unroll()` depends on age alone. The share mature among animals alive at
+an age is then exactly the share from the duration distribution, and the
+pooled model is exact. The "tracked" model is a different model, in which
+survival depends on the individual's reproductive state. The lambda
+differences in the table of 2026-12-18 are differences between two
+biological assumptions, not an error in either.
+
+Consequences:
+
+- No caveat is owed to the tortoise paper, and the check on its
+  variable-maturity scenarios is dropped. At most the supplement could state
+  the assumption: survival depends on age, not on maturity status.
+- The second builder is for **survival that depends on reproductive state**
+  (for example breeders surviving at a different rate, as estimated in the
+  trout project). It should be described that way, not as a more faithful
+  form of `do_unroll()`. It merges with item 3 of the trout list (a second
+  survival column for breeders, or breeder and non-breeder classes).
+- One limit of the stage inputs remains: `do_unroll()` builds survival by
+  age as stage survivals weighted by the stage shares, so the survival curve
+  moves from the juvenile to the adult rate at the pace of maturation. The
+  rates-by-age core removes that tie: `surv` and `mature` are separate
+  inputs, and the planned front end for functions of age lets a user set
+  each curve independently.
+- The handoff note's caveat for the help pages (that `mature` is the share
+  among animals alive at that age) is unnecessary under this reading.
+- For translation to individuals (OpenPVA): age at maturity is assigned
+  independently of survival, and survival is drawn by age.
+
+**Kevin, 2026-12-23:** agreed that the stage inputs of `do_unroll()` do not
+give this full flexibility. The new front end should: survival, maturity and
+fecundity as curves by age that the user sets independently of one another.
+A requirement for the front end for functions of age.
