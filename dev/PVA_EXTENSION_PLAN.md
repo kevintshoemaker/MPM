@@ -587,3 +587,125 @@ For discussion with Kevin: whether continuous inputs change the order of
 work (decide before the `do_unroll()` refactor); on-demand rate sets against
 stored tables; whether parent-dependent offspring size is in scope; the
 eviction rule; function names.
+
+### Proposal: a rates-by-age core under `do_unroll()` (2026-12-22)
+
+From a handoff note written in the OpenPVA staging thread after a discussion
+with Kevin (now at `dev/NOTES_ARCHIVE/HANDOFF_continuous_inputs.md`,
+untracked). **A proposal: Kevin asked for it to be written up and has not
+approved the details. Nothing is implemented.** It answers the question
+above about the `do_unroll()` refactor.
+
+**The observation.** `do_unroll()` already reduces its inputs to three
+vectors over whole ages before it builds the matrix: survival by age
+(`rowSums(S*P)`), share mature by age (`P[, adult]`) and fecundity by age.
+Ramps, duration distributions, the fecundity table and senescence are ways
+of producing those vectors. Functions of age are the general case.
+
+**Three layers.**
+
+1. *Internal core, rates by age* (name open; the note writes
+   `unroll_core(surv, mature, fec, fys)`). Each of `surv`, `mature`, `fec`
+   is a vector over whole ages, or a matrix with one row per rate set. It
+   returns a rate table. It must also be told how the last class ends: a
+   self-loop (no maximum age) or no survival out of it (maximum age). This
+   is the refactor agreed on 2026-12-18, with its interface defined as rates
+   by age and not as stages and durations.
+2. *Existing functions as wrappers.* `do_unroll()` keeps its signature and
+   output: its body turns the stage inputs into the three vectors, then
+   calls the core. Every fixture must match at its current tolerance.
+   `gen_scen()`, `mpm()`, `ramp_fun()`, `vari_dur()` and `do_aas()` are not
+   changed. The vectorised unrolled builder computes the vectors for many
+   rate sets and calls the same core.
+3. *A front end for functions of age* (name open; the note writes
+   `rates_from_age(surv, mature, fec, fys, max_age)`, each of the first
+   three a `function(age)`). It evaluates the functions on the age grid and
+   calls the core. Kept apart from `mpm()`, whose stage arguments do not map
+   cleanly onto functions of age.
+
+**Decisions the age version needs (Kevin's).**
+
+- What "survival at age" means: annual survival at each whole age, or a
+  mortality hazard integrated over each year. Proposed: accept both under
+  different argument names, since confusing them is the kind of mistake the
+  feature is meant to prevent.
+- Maturity as a cumulative share by age (maps to `P[, adult]` and keeps the
+  fixed-size layout).
+- Where the ages stop: an explicit `max_age`, or a plus group once all three
+  functions are flat to within a tolerance.
+- Covariates: `function(age, x)` with `x` a data frame, one row per rate
+  set, so one call builds a whole table.
+- Density dependence: the projection accepts a function returning a rate
+  set as well as a fixed table (already noted above).
+
+**Size, as a second front end, later** (the note writes `rates_from_size()`;
+name open): survival, growth, breeding share, fecundity and offspring size
+as functions of size, plus the bin breaks, returning a rate table with a
+dense `prob`. Proposed rules: growth supplied as a cumulative distribution;
+mass outside the size range goes to the edge bins, with a warning above a
+threshold; a collapse function from a fine mesh to a few classes using the
+stable within-class distribution; a discretisation check across bin counts
+and break placements. It needs a general lambda for rate tables and
+`lower`, `upper`, `mid` columns in `classes`.
+
+**Suggested order:** the core now (it is the planned refactor); the age
+front end straight after; the size front end after the stochastic
+projection, since neither case study needs it.
+
+**Caveat for the help pages.** `do_unroll()` gets the mature share by
+convolving stage durations, which is not exactly the share among survivors
+when juvenile and adult survival differ (the pooled-maturity finding above).
+That stays as it is. The help for the age front end should say that `mature`
+is the share among animals alive at that age.
+
+**Notes from the MPM thread (Claude, 2026-12-22).**
+
+- The proposal agrees with the check of 2026-12-19 and with the order of
+  work; it adds one step (the age front end) and does not move the others.
+- The note says parent-dependent offspring size "was left out of scope".
+  That is not decided: it is on the list for discussion above.
+- Bit-identical output is plausible but must be shown, not assumed. The core
+  returns a rate table and `do_unroll()` returns a matrix, so the wrapper
+  goes through `rate_matrix()`; a hand-built chain already reproduces
+  `do_unroll()` exactly in `test-rate_table.R`. The rule stands: any
+  difference beyond the fixture tolerances is reported before going on.
+- A plus group with a self-loop needs survival, mature share and fecundity
+  all constant from that age on. `do_unroll()` meets this today because the
+  last class is fully adult; the age front end must check it.
+- A maturation ceiling and the tracked-maturity builder are not covered by a
+  pooled rates-by-age core. They remain separate items.
+
+**Kevin, 2026-12-22:** the four decisions for the age front end (meaning of
+survival at age, maturity as a cumulative share, where ages stop,
+covariates) are put off for further discussion. They do not hold up the
+refactor; the core's interface is still awaiting his approval.
+
+### Rates-by-age core built (2026-12-22)
+
+Kevin approved the core's interface on 2026-12-22. Internal, not exported:
+
+- `rates_age(surv, mature, fec, fys, loop = TRUE, check = TRUE)` in
+  `R/rates_age.R`: vectors over whole ages, or matrices with one row per
+  rate set, to a rate table with classes `age1`, `age2`, .... `loop = FALSE`
+  means the last age is the maximum age.
+- `unroll_ages(fys, js, as, f, t)` in `R/do_unroll.R`: the first half of the
+  old `do_unroll()` body, returning the three vectors and `loop`.
+- `do_unroll()` is now `init_input_check()`, `unroll_ages()`, `rates_age()`,
+  `rate_matrix()`.
+
+Checked: output is bit-identical (`identical()`) to the previous commit on
+4,000 random scenarios (one to three stages, ramps, non-integer and variable
+durations, duration tables, senescence, fecundity tables) and on the 2,160
+matrices of the tortoise grid; all fixtures pass; the check is clean.
+`do_unroll()` is slower by 0.04 to 0.1 ms a call (1.2 to 1.7 times), from
+building the table and converting it back.
+
+One detail kept from the old code: without a maximum age the last class
+survives at adult survival exactly, whatever the computed mature share.
+
+Next: the vectorised unrolled builder (a vectorised `unroll_ages()` feeding
+`rates_age()`); its name needs Kevin's approval.
+
+**Kevin, 2026-12-23:** the repository may mention the trout project and the
+tribe, as long as it holds no data and no sensitive information about that
+project.
