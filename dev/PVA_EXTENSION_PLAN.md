@@ -524,3 +524,66 @@ for 327,017 rows against 1.2 s for that function).
 
 Next: the internal refactor of `do_unroll()` and the vectorised unrolled
 builder. Not started.
+
+### Continuous functions and integral projection models (Kevin, 2026-12-19)
+
+Notes for the next session. Nothing here is designed or built.
+
+**What Kevin wants.** The data structures now being fixed should accommodate
+integral projection models. More generally, users should be able to supply
+vital rates as continuous functions (survival, growth, reproduction as a
+function of age or size) and have MPM discretise them into matrices in a
+sensible way. Kevin's view: this is simpler and safer than asking for the
+full discretisation, which often produces mistakes. Statistical tools will
+increasingly give vital rates as functions of environment, individual traits
+and density, and MPM should take those as inputs. There should also be tools
+to test sensitivity to the discretisation scheme, for example the number and
+placement of size classes.
+
+**First check against the rate table (Claude; to be confirmed with Kevin).**
+
+- The split already matches an IPM kernel, `K = P + F` with
+  `P(z', z) = s(z) G(z', z)` and
+  `F(z', z) = p_b(z) b(z) c_0(z') * establishment`:
+  `surv = s`, `to` and `prob` = `G` integrated over bins, `frac_repro = p_b`,
+  `fec = b`, `born_into` and `born_share` = offspring size distribution,
+  `fys` = establishment. No change to the object is needed to hold one.
+- `classes` can carry `lower`, `upper` and `mid` columns for size bins.
+- **Limit 1, storage.** A growth kernel is dense: every class reaches every
+  class, so `prob` is `n x C x C`. With 100 to 200 bins that is fine for a
+  few rate sets and too large for many populations and years. Options: build
+  rate sets on demand from the functions, or a coarser table for projection
+  (see collapse below).
+- **Limit 2, offspring size.** `born_share` does not depend on the parent's
+  class. An IPM where offspring size depends on parent size does not fit
+  without an added dimension.
+- **Discretisation rule.** Integrate the growth distribution over each bin
+  (differences of the cumulative distribution), not the density at the
+  midpoint: probabilities then sum to 1 by construction. Eviction (mass
+  outside the size range) must be handled by a stated rule; `check_rate_table()`
+  already refuses a `prob` that does not sum to 1.
+- **Age.** `do_unroll()` is already a discretisation of functions of age:
+  ramps, the fecundity table, and variable durations (a maturity curve). The
+  unrolled builder could take `surv(age)`, `mature(age)` and `fec(age)`
+  directly, with the present inputs as special cases. Worth deciding before
+  the `do_unroll()` refactor, since the shared internal function would be the
+  place for it.
+- **Covariates and density.** Functions of the form `rate(z, covariates)`
+  evaluated once per rate set fit the agreed design (rows are rate sets,
+  variation acts on vital rates). Density dependence needs evaluation each
+  year in the projection, so the projection should accept a function that
+  returns a rate set, not only a fixed table.
+- **Collapse to few classes.** A stage matrix with a few wide size classes
+  assumes animals are spread evenly within each class: the same error as
+  `do_fas()`. The sound route is the one AAS takes for age: compute on a fine
+  mesh, then collapse to the user's classes with the stable within-class
+  distribution. This would give small tables for projection that keep lambda.
+- **Sensitivity to discretisation.** One function that takes the continuous
+  specification and a set of schemes (number of bins, break points, rule) and
+  returns lambda and other outputs for each. It needs the general lambda for
+  rate tables, already moved up the list.
+
+For discussion with Kevin: whether continuous inputs change the order of
+work (decide before the `do_unroll()` refactor); on-demand rate sets against
+stored tables; whether parent-dependent offspring size is in scope; the
+eviction rule; function names.
