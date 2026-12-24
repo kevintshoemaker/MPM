@@ -31,6 +31,16 @@
   tables, such as size classes that can be skipped, are solved one rate set 
   at a time.
 
+* New `vital_rates()` builds the input table for `rates_aas()` and 
+  `rates_unroll()`. Each vital rate is given as numbers, or as a formula or 
+  function of covariates such as temperature or density; without covariates 
+  it returns a model that can be called each year with that year's 
+  covariates. `check_vital_rates()` checks such a table and names the row 
+  and column at fault.
+
+* New `prob_from_logits()` turns logits into the probabilities of moving to 
+  each destination class, with one destination named as the reference.
+
 * `do_unroll()` is now built on the same internal code as `rates_unroll()`. 
   Its results are unchanged.
 

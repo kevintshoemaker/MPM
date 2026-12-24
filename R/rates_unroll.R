@@ -63,35 +63,10 @@
 #' @export
 rates_unroll <- function(x,fec_age=NULL){
   v = rate_input(x,"x")
-  n = nrow(v$js); k = ncol(v$js); nm = names(x)
-  opt = function(base,suf){   # optional columns, one per stage; NA where absent
-    cols = paste0(base,"_",suf); m = matrix(NA_real_,n,k)
-    for(g in which(cols%in%nm)){
-      if(!is.numeric(x[[cols[g]]])) stop("'x': column ",cols[g]," must be numeric")
-      m[,g] = x[[cols[g]]]
-    }
-    list(m=m,has=cols%in%nm)
-  }
-  row1 = function(bad) which(bad,arr.ind=TRUE)[1]
-  jmin = opt(colnames(v$js),"min")
-  dlo = opt(colnames(v$dur),"min"); dhi = opt(colnames(v$dur),"max"); dsd = opt(colnames(v$dur),"sd")
-  ramp = any(jmin$has); vard = any(dlo$has|dhi$has|dsd$has)
-  if(ramp && any(jmin$m<0 | jmin$m>1,na.rm=TRUE)) stop("'x': the start of a survival ramp must be between 0 and 1 (row ",row1(jmin$m<0 | jmin$m>1),")")
-  if(vard){
-    if(!all(dlo$has&dhi$has)) stop("'x': variable durations need a minimum and a maximum column (dur1_min, dur1_max, ...) for every juvenile stage")
-    bad = is.na(dlo$m) | is.na(dhi$m) | dlo$m>v$dur | v$dur>dhi$m
-    if(any(bad)) stop("'x': mean stage duration must lie between the minimum and maximum duration (row ",row1(bad),")")
-    if(any(dsd$m<0,na.rm=TRUE)) stop("'x': the standard deviation of a stage duration must not be negative (NA for the default)")
-  }
-  sen = any(c("old_age","max_age")%in%nm)
-  if(sen){
-    if(!all(c("old_age","max_age")%in%nm)) stop("'x': 'old_age' and 'max_age' go together")
-    old = x$old_age; mx = x$max_age
-    bad = is.na(old) | is.na(mx) | old%%1!=0 | mx%%1!=0 | old>mx
-    if(!is.numeric(old) || !is.numeric(mx) || any(bad)) stop("'x': 'old_age' and 'max_age' must be whole numbers with old_age <= max_age (row ",row1(bad),")")
-    bad = mx<=rowSums(ceiling(if(vard) dhi$m else v$dur))
-    if(any(bad)) stop("'x': 'max_age' must be greater than the total duration of the juvenile stages (row ",row1(bad),")")
-  }
+  n = nrow(v$js); k = ncol(v$js)
+  o = rate_options(x,v)
+  jmin = o$jmin; dlo = o$dlo; dhi = o$dhi; dsd = o$dsd; ramp = o$ramp; vard = o$vard
+  sen = o$sen; old = o$old; mx = o$mx
   if(!is.null(fec_age)){
     fa = fec_age
     if(!is.data.frame(fa) || !all(c("age","fec")%in%names(fa)) || !is.numeric(fa$age) || !is.numeric(fa$fec) || !nrow(fa) || anyNA(fa$age) || anyNA(fa$fec))

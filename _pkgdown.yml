@@ -29,10 +29,13 @@ reference:
     years or replicates at once. The basis for simulating populations.
   contents:
   - rate_table
+  - vital_rates
+  - check_vital_rates
   - rates_aas
   - rates_unroll
   - rates_from_matrix
   - rate_matrix
+  - prob_from_logits
   - lambda_rates
   - r0_rates
 - title: Building blocks

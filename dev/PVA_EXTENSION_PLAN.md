@@ -902,3 +902,34 @@ against 3.1 s for 327,017 cells). Details and the adapter in
 - It passes age at maturity as the juvenile duration, where the demography
   paper uses age at maturity minus 1. Raised in the handoff note as a
   question for the tortoise project.
+
+### Input helpers built (2026-12-24)
+
+In `R/vital_rates.R`, all exported (Kevin approved the names on 2026-12-24).
+
+- `vital_rates(fys, js, as, f, dur, ..., data = NULL)` builds the table the
+  builders take. Each rate is numbers, a one-sided formula evaluated in
+  `data`, or a function of `data`. Names that are not covariates are looked
+  up where the formula was written, so a model made inside a function keeps
+  that replicate's parameter draws. With formulas or functions and no `data`
+  it returns a function of `data` (class `mpm_vital_model`): the standard
+  form of "a function called each year" for the projection, and the same
+  pattern as the tortoise model's closure. Several stages: a list or matrix
+  for `js` and `dur`; a plain vector is one stage.
+- Limits, on purpose: no model fitting, no built-in link functions, formulas
+  or functions only (no bare expressions). Correlated good and bad years
+  will be a separate tool that produces covariates or deviations. Functions
+  of age or size are a different axis (classes, not rate sets); the age
+  front end should accept covariate formulas in the same way later.
+- `check_vital_rates(x)` runs the builders' own checks (`rate_input()` and
+  the new internal `rate_options()`, moved out of `rates_unroll()`). Range
+  errors now name the column as well as the row.
+- `prob_from_logits(eta, ref)`: logits for the destinations other than the
+  reference, whose logit is 0; `ref` has no default, so the reference is
+  always chosen. Returns rate sets by destinations.
+- Tested with a made-up model of the tortoise form (age at maturity from
+  temperature, clutch size and breeding probability from climate) against
+  the rates computed by hand and `do_aas_exact_vec()`.
+
+Density as a covariate needs nothing new here: the projection will pass
+current numbers in `data`.
