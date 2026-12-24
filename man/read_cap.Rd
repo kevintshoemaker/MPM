@@ -7,15 +7,15 @@
 read_cap(cap, x, P)
 }
 \arguments{
-\item{cap}{List with \code{class} and \code{n}.}
+\item{cap}{List with \code{n} and either \code{class} or \code{breeders = TRUE}.}
 
 \item{x}{A rate table.}
 
 \item{P}{Number of populations.}
 }
 \value{
-\code{NULL} if \code{cap} is \code{NULL}; otherwise a list with \code{class}, \code{n} and
-\code{from}.
+\code{NULL} if \code{cap} is \code{NULL}; otherwise a list with \code{breeders}, \code{n}
+and, for a ceiling on a class, \code{class} and \code{from}.
 }
 \description{
 Internal helper. Checks the \code{cap} argument of \code{\link[=project_year]{project_year()}} against a

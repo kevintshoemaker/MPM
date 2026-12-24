@@ -41,25 +41,29 @@ share_left <- function(p,left){
 #' rate table and returns the capped class, the ceiling of each population
 #' and the classes whose survivors can enter it.
 #'
-#' @param cap List with `class` and `n`.
+#' @param cap List with `n` and either `class` or `breeders = TRUE`.
 #' @param x A rate table.
 #' @param P Number of populations.
 #'
-#' @return `NULL` if `cap` is `NULL`; otherwise a list with `class`, `n` and
-#'   `from`.
+#' @return `NULL` if `cap` is `NULL`; otherwise a list with `breeders`, `n`
+#'   and, for a ceiling on a class, `class` and `from`.
 #'
 #' @keywords internal
 read_cap <- function(cap,x,P){
   if(is.null(cap)) return(NULL)
-  if(!is.list(cap) || !all(c("class","n")%in%names(cap)) || length(cap$class)!=1) stop("'cap' must be a list with one 'class' and its ceiling 'n'")
-  j = if(is.character(cap$class)) match(cap$class,x$classes$name) else cap$class
-  if(is.na(j) || j<1 || j>ncol(x$surv)) stop("'cap': no such class")
+  if(!is.list(cap)) stop("'cap' must be a list with its ceiling 'n' and either one 'class' or 'breeders = TRUE'")
+  brd = isTRUE(cap$breeders)
+  if(!"n"%in%names(cap) || (brd && !is.null(cap$class)) || (!brd && length(cap$class)!=1))
+    stop("'cap' must be a list with its ceiling 'n' and either one 'class' or 'breeders = TRUE'")
   if(!(is.numeric(cap$n) || all(is.na(cap$n))) || !length(cap$n)%in%c(1,P)) stop("'cap': 'n' needs one value, or one per population")
   n = rep_len(cap$n,P); n[is.na(n)] = 0
+  if(brd) return(list(breeders=TRUE,n=floor(n)))
+  j = if(is.character(cap$class)) match(cap$class,x$classes$name) else cap$class
+  if(is.na(j) || j<1 || j>ncol(x$surv)) stop("'cap': no such class")
   from = setdiff(which(rowSums(x$to==j,na.rm=TRUE)>0),j)
   stuck = from[rowSums(x$to[from,,drop=FALSE]==from,na.rm=TRUE)==0]
   if(length(stuck)) stop("'cap': animals of class ",x$classes$name[stuck[1]]," cannot stay in their class, so they cannot be held back from class ",x$classes$name[j])
-  list(class=j,n=floor(n),from=from)
+  list(breeders=FALSE,class=j,n=floor(n),from=from)
 }
 
 #' Project populations one year, with chance in who lives and breeds
@@ -86,7 +90,8 @@ read_cap <- function(cap,x,P){
 #' first-year survival have the same distribution as one Poisson draw on
 #' `fec * fys`.
 #'
-#' **Ceiling.** `cap = list(class = , n = )` limits the number in one class.
+#' **Ceiling on a class.** `cap = list(class = , n = )` limits the number in
+#' one class.
 #' Animals already in the class are not affected. Survivors arriving from
 #' other classes enter only while there is room under `n` after the class's
 #' own survivors; the rest stay in the class they came from. Nobody dies of
@@ -94,6 +99,19 @@ read_cap <- function(cap,x,P){
 #' feed the capped class, room is shared among their arrivals at random. A
 #' class whose animals cannot stay in it (an age class) cannot be held back,
 #' so a cap that would need that is an error.
+#'
+#' **Ceiling on breeders.** `cap = list(breeders = TRUE, n = )` limits the
+#' number that breed in a population, whatever their class, and works for
+#' any model, including those with one class per year of age. The would-be
+#' breeders of each class are drawn as usual; if there are more than `n`,
+#' that many are chosen among them at random and the rest do not breed this
+#' year. Nobody dies of crowding. What becomes of the animals held back
+#' depends on the rate table. If survival does not depend on breeding they
+#' survive like any other animal of their class. If the table has
+#' `surv_repro` they survive at the rate of non-breeders, which for a table
+#' from `rates_unroll(by_breeding = TRUE)` is juvenile survival. The breeders
+#' are chosen afresh each year, so an animal that bred last year has no
+#' prior claim.
 #'
 #' **Which rates apply to which population.** With one rate set per
 #' population, in order, nothing more is needed. One rate set is used for
@@ -112,15 +130,16 @@ read_cap <- function(cap,x,P){
 #' @param rates A rate table; see [rate_table()], [rates_aas()],
 #'   [rates_unroll()].
 #' @param index Optional integer vector: the rate set of each population.
-#' @param cap Optional ceiling: a list with `class` (name or number) and `n`
-#'   (one value, or one per population; `NA` is taken as 0, `Inf` as no
-#'   limit).
+#' @param cap Optional ceiling: a list with `n` (one value, or one per
+#'   population; `NA` is taken as 0, `Inf` as no limit) and either `class`
+#'   (name or number of the class to limit) or `breeders = TRUE`.
 #'
 #' @return A list with `N`, next year's numbers in the same shape as the
 #'   input, and the events of the year: `breeders` and `deaths` (population
 #'   by class), `births` (per population), `recruits` (population by newborn
-#'   class) and `blocked` (per population: arrivals held back by the
-#'   ceiling).
+#'   class) and `blocked` (per population: arrivals, or would-be breeders,
+#'   held back by the ceiling). With a ceiling on breeders, `breeders` holds
+#'   those that bred.
 #'
 #' @seealso [project_rates()], [rate_table()]
 #'
@@ -163,12 +182,22 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
   storage.mode(N) = "double"
 
   # breeding: breeders, births, first-year survivors
-  br = matrix(0,P,C); lam = numeric(P)
-  for(c in which(colSums(x$frac_repro*x$fec)>0)){
+  br = matrix(0,P,C); lam = blocked = numeric(P)
+  bc = which(colSums(x$frac_repro*x$fec)>0)
+  for(c in bc){
     fr = pick(x$frac_repro,c)
     br[,c] = if(all(fr==1)) N[,c] else draw_binom(N[,c],fr)
-    lam = lam + br[,c]*pick(x$fec,c)
   }
+  # ceiling on breeders: those that breed are chosen at random among the would-be breeders
+  if(!is.null(cp) && cp$breeders){
+    rest = rowSums(br); take = pmin(rest,cp$n); blocked = rest - take
+    if(any(blocked>0)) for(c in bc){
+      rest = rest - br[,c]
+      a = if(c==bc[length(bc)]) take else stats::rhyper(P,br[,c],rest,take)
+      take = take - a; br[,c] = a
+    }
+  }
+  for(c in bc) lam = lam + br[,c]*pick(x$fec,c)
   births = numeric(P); w = which(lam>0)
   if(length(w)) births[w] = stats::rpois(length(w),lam[w])
   rec = matrix(0,P,K); left = births; pl = rep(1,P)
@@ -192,14 +221,13 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
       m = if(d==ds[length(ds)]) s else draw_binom(s,if(d==ds[1]) p else share_left(p,pl))
       s = s - m; pl = pl - p
       j = x$to[c,d]
-      if(!is.null(cp) && j==cp$class && c!=j) held = cbind(held,m) else new[,j] = new[,j] + m
+      if(!is.null(cp) && !cp$breeders && j==cp$class && c!=j) held = cbind(held,m) else new[,j] = new[,j] + m
     }
   }
 
   if(lost>0) warning(lost," animal(s) are in a class with no survival and no breeding in their rate set; they leave no trace")
 
   # ceiling: arrivals enter while there is room; the rest stay where they were
-  blocked = numeric(P)
   if(!is.null(cp) && !is.null(held)){
     from = cp$from[colSums(N[,cp$from,drop=FALSE])>0]
     room = pmax(0,cp$n-new[,cp$class])

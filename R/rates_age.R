@@ -22,11 +22,13 @@
 #'   maximum age.
 #' @param check Logical. Check the result with [check_rate_table()]; turned
 #'   off by [do_unroll()], whose inputs are already checked.
+#' @param surv_repro Optional. Survival by age of the animals that breed, in
+#'   the same form as `surv`, which is then the survival of the rest.
 #'
 #' @return A rate table with classes `age1`, `age2`, ....
 #'
 #' @keywords internal
-rates_age <- function(surv,mature,fec,fys,loop=TRUE,check=TRUE){
+rates_age <- function(surv,mature,fec,fys,loop=TRUE,check=TRUE,surv_repro=NULL){
   mat = function(x) if(is.matrix(x)) x else matrix(x,1)
   surv = mat(surv); mature = mat(mature); fec = mat(fec)
   A = ncol(surv); n = max(nrow(surv),nrow(mature),nrow(fec),length(fys))
@@ -37,13 +39,19 @@ rates_age <- function(surv,mature,fec,fys,loop=TRUE,check=TRUE){
   }
   surv = rows(surv); mature = rows(mature); fec = rows(fec); fys = rows(matrix(fys,ncol=1))
   if(!loop) surv[,A] = 0
+  if(!is.null(surv_repro)){
+    surv_repro = rows(mat(surv_repro))
+    if(ncol(surv_repro)!=A) stop("'surv_repro' needs one value per age")
+    if(!loop) surv_repro[,A] = 0
+    dimnames(surv_repro) = list(NULL,paste0("age",1:A))
+  }
   nm = paste0("age",1:A)
   dimnames(surv) = dimnames(mature) = dimnames(fec) = list(NULL,nm)
   x = structure(list(surv=surv, to=matrix(c(2:A,A),A,1,dimnames=list(nm,NULL)),
                      prob=array(1,c(n,A,1),list(NULL,nm,NULL)), frac_repro=mature, fec=fec, fys=fys,
                      born_into=1L, born_share=matrix(1,n,1),
                      classes=structure(list(name=nm,age=1:A),class="data.frame",row.names=c(NA,-A)),
-                     lambda_ref=NULL, surv_repro=NULL), class="mpm_rates")
+                     lambda_ref=NULL, surv_repro=surv_repro), class="mpm_rates")
   if(check) check_rate_table(x)
   x
 }

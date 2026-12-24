@@ -207,3 +207,67 @@ test_that("density and a ceiling through the rates function", {
   expect_equal(sum(o$N[1:50,]),0)
   for(t in 1:5) expect_true(all(o$kept[,2,t+1]<=10+t))
 })
+
+test_that("rates_unroll(by_breeding = TRUE) is the same model with survival split by breeding", {
+  set.seed(11); n = 40
+  d = data.frame(fys=runif(n,.1,.6),js1=runif(n,.4,.9),js2=runif(n,.5,.95),as=runif(n,.8,.98),f=runif(n,.2,4),
+                 dur1=sample(2:5,n,TRUE),dur2=sample(3:8,n,TRUE),js1_min=runif(n,.2,.4),js2_min=NA_real_)
+  d = transform(d,dur1_min=dur1-1,dur1_max=dur1+2,dur2_min=dur2-2,dur2_max=dur2+3)
+  for(x in list(d,transform(d,old_age=sample(20:30,n,TRUE),max_age=sample(35:50,n,TRUE)),d[c("fys","js1","as","f","dur1")])){
+    a = suppressWarnings(rates_unroll(x)); b = suppressWarnings(rates_unroll(x,by_breeding=TRUE))
+    expect_null(a$surv_repro); expect_equal(dim(b$surv_repro),dim(b$surv))
+    expect_lt(max(sapply(1:n,function(i) max(abs(rate_matrix(a,i)-rate_matrix(b,i))))),1e-12)
+    expect_equal(lambda_rates(b),lambda_rates(a),tolerance=1e-12)
+    expect_equal(r0_rates(b),r0_rates(a),tolerance=1e-12)
+    expect_identical(b$frac_repro,a$frac_repro)
+  }
+  # fixed duration: juveniles at juvenile survival, breeders at adult survival,
+  # and anyone of breeding age who does not breed at juvenile survival
+  s = rates_unroll(data.frame(fys=0.3,js1=0.85,as=0.96,f=1,dur1=4),by_breeding=TRUE)
+  expect_equal(unname(s$surv[1,]),rep(0.85,5)); expect_equal(unname(s$surv_repro[1,]),rep(0.96,5))
+  # with a maximum age both are 0 from that age, and non-breeders decline in step with adults
+  z = rates_unroll(data.frame(fys=0.3,js1=0.8,as=0.9,f=1,dur1=3,old_age=6,max_age=10),by_breeding=TRUE)
+  expect_equal(unname(z$surv_repro[1,6:10]),0.9*c(1,.75,.5,.25,0)); expect_equal(unname(z$surv[1,6:10]),0.8*c(1,.75,.5,.25,0))
+})
+
+test_that("a ceiling on breeders, with either survival for those held back", {
+  x = data.frame(fys=0.5,js1=0.85,as=0.96,f=1,dur1=4)
+  one = rates_unroll(x); two = rates_unroll(x,by_breeding=TRUE)
+  set.seed(12); P = 1e5
+  N = matrix(c(10,10,10,10,60),P,5,byrow=TRUE)
+  free = project_year(N,one)
+  a = project_year(N,one,cap=list(breeders=TRUE,n=40))
+  b = project_year(N,two,cap=list(breeders=TRUE,n=40))
+  expect_true(all(free$breeders[,5]==60)); expect_equal(sum(free$blocked),0)
+  for(y in list(a,b)){
+    expect_true(all(rowSums(y$breeders)==40)); expect_true(all(y$blocked==20))
+    expect_true(near(y$births,40)); expect_true(near(y$recruits[,1],20))
+    expect_equal(rowSums(y$N)-rowSums(y$recruits)+rowSums(y$deaths),rowSums(N))
+  }
+  # held back: survival of their age class, or juvenile survival
+  expect_true(near(a$deaths[,5],60*0.04)); expect_true(near(free$deaths[,5],60*0.04))
+  expect_true(near(b$deaths[,5],40*0.04+20*0.15))
+  # below the ceiling nothing changes; one ceiling per population; NA is no capacity
+  expect_equal(sum(project_year(N,one,cap=list(breeders=TRUE,n=60))$blocked),0)
+  mix = project_year(N,one,cap=list(breeders=TRUE,n=rep(c(40,Inf,NA),length.out=P)))
+  expect_equal(unique(mix$blocked[seq(1,P,3)]),20); expect_equal(unique(mix$blocked[seq(2,P,3)]),0)
+  expect_equal(sum(mix$births[seq(3,P,3)]),0)
+  # breeders of several classes share the places in proportion to their numbers
+  to = rbind(c(1,2),c(2,NA)); st = rate_table(surv=c(0.9,0.9),to=to,prob=rbind(c(0.5,0.5),c(1,0)),frac_repro=c(0.5,1),fec=1,fys=0.5)
+  s = project_year(matrix(c(40,30),P,2,byrow=TRUE),st,cap=list(breeders=TRUE,n=20))
+  expect_true(all(rowSums(s$breeders)<=20)); expect_true(near(s$breeders[,1],sum(dbinom(0:40,40,0.5)*20*(0:40)/(0:40+30))))
+  expect_error(project_year(N,one,cap=list(breeders=TRUE,class="age5",n=3)),"either one 'class' or")
+  expect_error(project_year(N,one,cap=3),"must be a list")
+})
+
+test_that("long run under a ceiling on breeders: the waiting pool depends on how those held back survive", {
+  # expected numbers: 286 not yet of breeding age, 100 breeders, and 78 or 21 waiting
+  x = data.frame(fys=1,js1=0.85,as=0.96,f=0.5,dur1=12)
+  set.seed(13); P = 400; N0 = matrix(c(rep(17,12),50),P,13,byrow=TRUE)
+  cap = list(breeders=TRUE,n=100)
+  one = project_rates(N0,rates_unroll(x),years=300,cap=cap)
+  two = project_rates(N0,rates_unroll(x,by_breeding=TRUE),years=300,cap=cap)
+  expect_equal(mean(one$N[,13]),178,tolerance=0.05); expect_equal(mean(two$N[,13]),121,tolerance=0.05)
+  expect_equal(mean(rowSums(one$N[,1:12])),286,tolerance=0.05); expect_equal(mean(rowSums(two$N[,1:12])),286,tolerance=0.05)
+  expect_equal(one$events[300,"breeders"]/P,100,tolerance=0.01)
+})

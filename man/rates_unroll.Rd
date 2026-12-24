@@ -4,7 +4,7 @@
 \alias{rates_unroll}
 \title{Rate table for many age-based (unrolled) models}
 \usage{
-rates_unroll(x, fec_age = NULL)
+rates_unroll(x, fec_age = NULL, by_breeding = FALSE)
 }
 \arguments{
 \item{x}{Data frame with one row per rate set and columns \code{fys}
@@ -15,6 +15,9 @@ columns described below.}
 
 \item{fec_age}{Optional data frame with columns \code{age} and \code{fec}: relative
 fecundity by age, interpolated as in \code{\link[=do_unroll]{do_unroll()}}.}
+
+\item{by_breeding}{Logical. If \code{TRUE}, survival is given separately for
+the animals that breed and those that do not; see Details.}
 }
 \value{
 A rate table (see \code{\link[=rate_table]{rate_table()}}) with classes \code{age1}, \code{age2},
@@ -52,6 +55,26 @@ equals \code{\link[=do_unroll]{do_unroll()}} with the fecundity table \code{fec_
 Rows that ask for a spread of stage durations that cannot be attained are
 reported in a single warning; see \code{\link[=vari_dur]{vari_dur()}}.
 }
+\section{Survival by breeding status}{
+
+An age class can hold animals that are mature and animals that are not,
+and its survival is the average of adult and juvenile survival, weighted
+by the share mature. With \code{by_breeding = TRUE} the two are kept apart:
+breeders survive at the adult rate (\code{surv_repro} of the rate table) and
+the rest at the juvenile rate of their age (\code{surv}). The projection
+matrix, the growth rate and lifetime replacement are the same either way.
+
+The choice matters when a ceiling limits the number of breeders (see
+\code{\link[=project_year]{project_year()}}). By default an animal that is held back survives at the
+rate of its age class, like every other animal of that age. With
+\code{by_breeding = TRUE} it survives as a juvenile: at the juvenile rate of
+its age, or, past the last juvenile age, at the survival of the last
+juvenile stage (reduced in old age in the same proportion as adult
+survival). Both are reasonable descriptions of animals that are old
+enough to breed and have no place to do so; which applies depends on the
+species.
+}
+
 \examples{
 # Three populations that differ in juvenile survival and age at maturity
 x <- data.frame(fys = 0.45, js1 = c(0.70, 0.75, 0.80), as = 0.96, f = 1.5,

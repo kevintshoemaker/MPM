@@ -39,6 +39,26 @@
 #'   columns described below.
 #' @param fec_age Optional data frame with columns `age` and `fec`: relative
 #'   fecundity by age, interpolated as in [do_unroll()].
+#' @param by_breeding Logical. If `TRUE`, survival is given separately for
+#'   the animals that breed and those that do not; see Details.
+#'
+#' @section Survival by breeding status:
+#' An age class can hold animals that are mature and animals that are not,
+#' and its survival is the average of adult and juvenile survival, weighted
+#' by the share mature. With `by_breeding = TRUE` the two are kept apart:
+#' breeders survive at the adult rate (`surv_repro` of the rate table) and
+#' the rest at the juvenile rate of their age (`surv`). The projection
+#' matrix, the growth rate and lifetime replacement are the same either way.
+#'
+#' The choice matters when a ceiling limits the number of breeders (see
+#' [project_year()]). By default an animal that is held back survives at the
+#' rate of its age class, like every other animal of that age. With
+#' `by_breeding = TRUE` it survives as a juvenile: at the juvenile rate of
+#' its age, or, past the last juvenile age, at the survival of the last
+#' juvenile stage (reduced in old age in the same proportion as adult
+#' survival). Both are reasonable descriptions of animals that are old
+#' enough to breed and have no place to do so; which applies depends on the
+#' species.
 #'
 #' @return A rate table (see [rate_table()]) with classes `age1`, `age2`,
 #'   ....
@@ -61,7 +81,7 @@
 #' dim(rate_matrix(rates_unroll(x2)))
 #'
 #' @export
-rates_unroll <- function(x,fec_age=NULL){
+rates_unroll <- function(x,fec_age=NULL,by_breeding=FALSE){
   v = rate_input(x,"x")
   n = nrow(v$js); k = ncol(v$js)
   o = rate_options(x,v)
@@ -94,6 +114,7 @@ rates_unroll <- function(x,fec_age=NULL){
   ages = 1:A
 
   sv = mat = matrix(0,n,A)
+  if(by_breeding) nb = sr = sv
   for(u in seq_along(first)){
     idx = which(grp==u); m = length(idx); d = dists[[u]]
     P = stage_shares(d$pmf,A)
@@ -114,6 +135,7 @@ rates_unroll <- function(x,fec_age=NULL){
       }
       s_u = s_u + Ss*rep(P[,s],each=m)
     }
+    sj = s_u    # juvenile part of survival:  sum over juvenile stages of S * P
     Sa = matrix(v$as[idx],m,A)
     if(sen){
       ag = matrix(ages,m,A,byrow=TRUE); o = matrix(old[idx],m,A); M = matrix(mx[idx],m,A)
@@ -124,11 +146,20 @@ rates_unroll <- function(x,fec_age=NULL){
     if(!sen) s_u[,max(nj[u]+1,fec_age$age):A] = v$as[idx]
     sv[idx,] = s_u
     mat[idx,] = rep(P[,k+1],each=m)
+    if(by_breeding){
+      pj = rep(rowSums(P[,1:k,drop=FALSE]),each=m)    # share not yet mature
+      late = v$js[idx,k]*Sa/v$as[idx]    # no juveniles of this age: last juvenile stage, with any senescence
+      late[!is.finite(late)] = 0
+      nb[idx,] = ifelse(pj>0,pmin(1,sj/pj),late)
+      sr[idx,] = Sa
+    }
   }
   if(sen){
     ag = matrix(ages,n,A,byrow=TRUE)
     sv[ag>=mx] = 0; mat[ag>mx] = 0    # nothing beyond a row's own maximum age
+    if(by_breeding){ nb[ag>=mx] = 0; sr[ag>=mx] = 0 }
   }
   rel = if(is.null(fec_age)) rep(1,A) else if(nrow(fec_age)>1) stats::approx(fec_age$age,fec_age$fec,ages,rule=2)$y else rep(fec_age$fec,A)
+  if(by_breeding) return(rates_age(nb,mat,outer(v$f,rel),v$fys,loop=!sen,surv_repro=sr))
   rates_age(sv,mat,outer(v$f,rel),v$fys,loop=!sen)
 }

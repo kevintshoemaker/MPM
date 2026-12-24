@@ -50,6 +50,14 @@
   each year by a function of the year and the current numbers, which is how 
   climate and density enter.
 
+* `project_year()` and `project_rates()` also take a ceiling on the number 
+  of breeders, `cap = list(breeders = TRUE, n = )`, which works for any 
+  model, including those with one class per year of age. Animals held back 
+  survive like others of their class, or, with the new 
+  `rates_unroll(by_breeding = TRUE)`, at juvenile survival. That option 
+  keeps breeders and non-breeders of an age apart in the rate table without 
+  changing the matrix or the growth rate.
+
 * `rate_table()` gains `surv_repro`, the survival of animals that breed in 
   the year, for models in which survival depends on breeding. 
   `rate_matrix()`, `lambda_rates()` and `r0_rates()` use the average of the 

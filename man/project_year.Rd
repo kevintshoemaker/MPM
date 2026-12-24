@@ -15,16 +15,17 @@ column per class, or a vector for one population. Whole numbers.}
 
 \item{index}{Optional integer vector: the rate set of each population.}
 
-\item{cap}{Optional ceiling: a list with \code{class} (name or number) and \code{n}
-(one value, or one per population; \code{NA} is taken as 0, \code{Inf} as no
-limit).}
+\item{cap}{Optional ceiling: a list with \code{n} (one value, or one per
+population; \code{NA} is taken as 0, \code{Inf} as no limit) and either \code{class}
+(name or number of the class to limit) or \code{breeders = TRUE}.}
 }
 \value{
 A list with \code{N}, next year's numbers in the same shape as the
 input, and the events of the year: \code{breeders} and \code{deaths} (population
 by class), \code{births} (per population), \code{recruits} (population by newborn
-class) and \code{blocked} (per population: arrivals held back by the
-ceiling).
+class) and \code{blocked} (per population: arrivals, or would-be breeders,
+held back by the ceiling). With a ceiling on breeders, \code{breeders} holds
+those that bred.
 }
 \description{
 Takes the numbers in each class of many populations and a rate table, and
@@ -50,7 +51,8 @@ With every animal breeding (\code{frac_repro = 1}), births followed by
 first-year survival have the same distribution as one Poisson draw on
 \code{fec * fys}.
 
-\strong{Ceiling.} \code{cap = list(class = , n = )} limits the number in one class.
+\strong{Ceiling on a class.} \code{cap = list(class = , n = )} limits the number in
+one class.
 Animals already in the class are not affected. Survivors arriving from
 other classes enter only while there is room under \code{n} after the class's
 own survivors; the rest stay in the class they came from. Nobody dies of
@@ -58,6 +60,19 @@ crowding, and survival and breeding are unchanged. Where several classes
 feed the capped class, room is shared among their arrivals at random. A
 class whose animals cannot stay in it (an age class) cannot be held back,
 so a cap that would need that is an error.
+
+\strong{Ceiling on breeders.} \code{cap = list(breeders = TRUE, n = )} limits the
+number that breed in a population, whatever their class, and works for
+any model, including those with one class per year of age. The would-be
+breeders of each class are drawn as usual; if there are more than \code{n},
+that many are chosen among them at random and the rest do not breed this
+year. Nobody dies of crowding. What becomes of the animals held back
+depends on the rate table. If survival does not depend on breeding they
+survive like any other animal of their class. If the table has
+\code{surv_repro} they survive at the rate of non-breeders, which for a table
+from \code{rates_unroll(by_breeding = TRUE)} is juvenile survival. The breeders
+are chosen afresh each year, so an animal that bred last year has no
+prior claim.
 
 \strong{Which rates apply to which population.} With one rate set per
 population, in order, nothing more is needed. One rate set is used for

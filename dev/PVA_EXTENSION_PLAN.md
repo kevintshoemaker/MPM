@@ -994,3 +994,62 @@ Not built: good and bad years generated inside MPM, movement among
 populations, first-year survival as named steps, ceilings for unrolled
 models, a test inside the tortoise simulation itself (needs its rasters and
 dispersal).
+
+### Ceiling on breeders, for any model (2026-12-24)
+
+Kevin chose on 2026-12-24 to build a ceiling on breeders with two survival
+options for the animals held back. **Both options are realistic
+alternatives and neither is the preferred one** (Kevin, 2026-12-24); which
+applies depends on the species.
+
+- **`cap = list(breeders = TRUE, n = )`** in `project_year()` and
+  `project_rates()`. The would-be breeders of each class are drawn as usual;
+  above `n`, that many are chosen at random among them (hypergeometric
+  across classes) and the rest do not breed this year. Nobody dies of
+  crowding. Works for every rate table, including unrolled ones, which the
+  ceiling on a class cannot handle. Breeders are chosen afresh each year.
+- **Held back, survival of their class.** The default table from
+  `rates_unroll()`: an animal that does not breed survives like any other of
+  its age.
+- **Held back, juvenile survival.** `rates_unroll(by_breeding = TRUE)` puts
+  adult survival in `surv_repro` and juvenile survival of the age in `surv`
+  (past the last juvenile age: the survival of the last juvenile stage,
+  reduced in old age in step with adult survival). The pooled survival of an
+  age is already the average of the two weighted by the share mature, so the
+  matrix, lambda and R0 are unchanged (checked to 1e-12). This is the
+  nearest equivalent of the tortoise stage model's rule.
+- **Expected numbers** with a ceiling of 100 breeders (juvenile survival
+  0.85, adult 0.96, 12 juvenile years, recruitment 0.5 per female; made-up
+  rates): 286 animals not yet of breeding age and 100 breeders under both;
+  78 waiting under the first option and 21 under the second. Time to refill
+  after losing half the breeders: under 1 year and 8 years (the tortoise
+  stage model: 23 years, because it matures a fixed small share of all
+  juveniles). A 300-year stochastic run of 400 populations reproduces the
+  waiting pools to within 5%.
+- **Not built: tracked maturity** (immature by age plus adult, maturation
+  as an event, established breeders keep their place). Same expected
+  numbers as the second option when the juvenile period is fixed. It needs
+  the tracked builder, a ceiling on a group of classes and the rule that an
+  animal with no room takes its other destination.
+
+### What belongs in MPM and what in a project's own code (Kevin, 2026-12-24)
+
+Kevin on the trout model: the differences in life history between stream
+residents and adfluvial fish may need features and checks that are not
+general, so care is needed over what goes into MPM and what stays as custom
+code in the trout simulator.
+
+Working rule (proposed, to confirm with Kevin):
+
+- **MPM holds mechanisms**, each small and usable by a second species
+  without renaming anything: the rate table, classes with labels, one fate
+  per animal, ceilings, survival by breeding status, movement among named
+  populations, the yearly loop and its hooks.
+- **A project holds its life history**: which classes exist and what they
+  mean (resident and adfluvial forms, lake and stream), the rules for
+  switching between forms, checks that only make sense for that structure,
+  and the functions from covariates to rates. These reach MPM through
+  `rate_table()`, a rates function and the `after` step.
+- **Before adding a feature for the trout model**, list what its simulator
+  needs and sort each item into: already expressible with a rate table;
+  general and worth adding to MPM; or specific and left in the trout code.

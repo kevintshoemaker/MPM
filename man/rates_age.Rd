@@ -4,7 +4,7 @@
 \alias{rates_age}
 \title{Rate table from rates by age}
 \usage{
-rates_age(surv, mature, fec, fys, loop = TRUE, check = TRUE)
+rates_age(surv, mature, fec, fys, loop = TRUE, check = TRUE, surv_repro = NULL)
 }
 \arguments{
 \item{surv}{Survival from each age to the next: a vector over ages 1, 2,
@@ -22,6 +22,9 @@ maximum age.}
 
 \item{check}{Logical. Check the result with \code{\link[=check_rate_table]{check_rate_table()}}; turned
 off by \code{\link[=do_unroll]{do_unroll()}}, whose inputs are already checked.}
+
+\item{surv_repro}{Optional. Survival by age of the animals that breed, in
+the same form as \code{surv}, which is then the survival of the rest.}
 }
 \value{
 A rate table with classes \code{age1}, \code{age2}, ....
