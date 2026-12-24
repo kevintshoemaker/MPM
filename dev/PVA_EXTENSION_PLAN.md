@@ -1053,3 +1053,23 @@ Working rule (proposed, to confirm with Kevin):
 - **Before adding a feature for the trout model**, list what its simulator
   needs and sort each item into: already expressible with a rate table;
   general and worth adding to MPM; or specific and left in the trout code.
+
+### Breeding and non-breeding classes: helper put off (Kevin, 2026-12-24)
+
+Kevin decided on 2026-12-24 to put off a helper that builds separate
+breeding and non-breeding classes.
+
+- **Already possible by hand.** A table from `rate_table()` with juvenile,
+  non-breeder and breeder classes works in the projection and in
+  `lambda_rates()`, and a ceiling on the breeder class lets established
+  breeders keep their place, because only arrivals are held back (tested
+  2026-12-24).
+- **Needed when this year's breeding depends on last year's**: skipped
+  breeding, carry-over costs of breeding, first-time against experienced
+  breeders, estimates from multistate mark-recapture. Desirable for
+  territories with floaters. Adds nothing for annual breeders such as the
+  tortoise.
+- **Missing**: the helper, and a ceiling when breeding status is crossed
+  with age classes.
+- **Revisit** once the trout simulator's needs are sorted; a first version
+  belongs in the trout code through `rate_table()`.

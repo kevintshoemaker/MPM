@@ -271,3 +271,22 @@ test_that("long run under a ceiling on breeders: the waiting pool depends on how
   expect_equal(mean(rowSums(one$N[,1:12])),286,tolerance=0.05); expect_equal(mean(rowSums(two$N[,1:12])),286,tolerance=0.05)
   expect_equal(one$events[300,"breeders"]/P,100,tolerance=0.01)
 })
+
+test_that("breeding status as classes: skipped breeding, and breeders that keep their place under a ceiling", {
+  # classes: juvenile, non-breeder, breeder; a breeder skips the next year with probability 0.6
+  to = rbind(c(1,3),c(2,3),c(2,3))
+  x = rate_table(surv=c(0.8,0.9,0.85),to=to,prob=rbind(c(0.7,0.3),c(0.5,0.5),c(0.6,0.4)),frac_repro=c(0,0,1),fec=2,fys=0.4)
+  M = rate_matrix(x,1)
+  expect_equal(lambda_rates(x),Re(eigen(M)$values[1]),tolerance=1e-12)
+  set.seed(14); P = 1e5; N = matrix(c(40,20,30),P,3,byrow=TRUE)
+  y = project_year(N,x)
+  for(c in 1:3) expect_true(near(y$N[,c],(M%*%c(40,20,30))[c]))
+  expect_true(all(y$breeders[,3]==30)); expect_equal(sum(y$breeders[,1:2]),0)
+  # breeders that never skip: survivors keep their place and newcomers fill the room that is left
+  z = rate_table(surv=c(0.8,0.9,0.85),to=to,prob=rbind(c(0.7,0.3),c(0.5,0.5),c(0,1)),frac_repro=c(0,0,1),fec=2,fys=0.4)
+  w = project_year(N,z,cap=list(class=3,n=30))
+  expect_true(all(w$N[,3]<=30)); expect_true(all(w$N[w$blocked>0,3]==30)); expect_gt(mean(w$N[,3]==30),0.999)
+  expect_true(near(w$blocked,40*0.8*0.3+20*0.9*0.5-30*0.15))
+  expect_true(near(w$N[,2],20*0.9-(20*0.9*0.5/(40*0.8*0.3+20*0.9*0.5))*30*0.15,z=6))
+  expect_equal(rowSums(w$N)-rowSums(w$recruits)+rowSums(w$deaths),rowSums(N))
+})
