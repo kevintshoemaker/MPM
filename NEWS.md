@@ -62,6 +62,9 @@
   the year, for models in which survival depends on breeding. 
   `rate_matrix()`, `lambda_rates()` and `r0_rates()` use the average of the 
   two survival rates.
+  In the projection this applies to every class with a breeding share, 
+  including classes that leave no young of their own (males in a model of 
+  both sexes).
 
 * `do_unroll()` is now built on the same internal code as `rates_unroll()`. 
   Its results are unchanged.

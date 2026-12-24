@@ -112,6 +112,9 @@ read_cap <- function(cap,x,P){
 #' from `rates_unroll(by_breeding = TRUE)` is juvenile survival. The breeders
 #' are chosen afresh each year, so an animal that bred last year has no
 #' prior claim.
+#' The ceiling counts breeders of classes with fecundity above zero; classes
+#' that breed without leaving young of their own in the table (males, in a
+#' model of both sexes) are not limited by it.
 #'
 #' **Which rates apply to which population.** With one rate set per
 #' population, in order, nothing more is needed. One rate set is used for
@@ -184,7 +187,8 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
   # breeding: breeders, births, first-year survivors
   br = matrix(0,P,C); lam = blocked = numeric(P)
   bc = which(colSums(x$frac_repro*x$fec)>0)
-  for(c in bc){
+  # with survival by breeding status, breeders are also drawn in classes that leave no young (males)
+  for(c in if(is.null(x$surv_repro)) bc else which(colSums(x$frac_repro)>0)){
     fr = pick(x$frac_repro,c)
     br[,c] = if(all(fr==1)) N[,c] else draw_binom(N[,c],fr)
   }

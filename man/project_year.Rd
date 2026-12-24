@@ -73,6 +73,9 @@ survive like any other animal of their class. If the table has
 from \code{rates_unroll(by_breeding = TRUE)} is juvenile survival. The breeders
 are chosen afresh each year, so an animal that bred last year has no
 prior claim.
+The ceiling counts breeders of classes with fecundity above zero; classes
+that breed without leaving young of their own in the table (males, in a
+model of both sexes) are not limited by it.
 
 \strong{Which rates apply to which population.} With one rate set per
 population, in order, nothing more is needed. One rate set is used for

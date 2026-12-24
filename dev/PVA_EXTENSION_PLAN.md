@@ -1073,3 +1073,58 @@ breeding and non-breeding classes.
   with age classes.
 - **Revisit** once the trout simulator's needs are sorted; a first version
   belongs in the trout code through `rate_table()`.
+
+### Trout simulator: what it needs, sorted (2026-12-24)
+
+From a read of the trout project's `lct_rates()`, `project_rates()` and
+`simulatePopulation()` (its repository, read only; no data or estimates
+taken). Sorted by the rule above. To confirm with Kevin.
+
+**Already expressible with what MPM has**
+
+- Lake and stream rate tables: eight classes (four size classes by sex),
+  growth of one or two classes, two newborn classes with shares, breeding
+  share, fecundity. `lct_rates()` already returns MPM's layout.
+- Resident and adfluvial life histories: they are populations (lake, stream
+  reaches) with different rate sets, chosen by `index`. The switch between
+  them is movement. No special feature is needed for the life histories
+  themselves.
+- Survival that differs for spawners: `surv_repro`. The trout code averages
+  the two rates; MPM can draw them apart.
+- Rates by year and replicate from covariates and posterior draws; rates
+  switched when a population is over its limit: the rates function of
+  `project_rates()`.
+- Spawners by class each year (for comparison with trap counts): the
+  `breeders` event.
+- Lambda of a rate set: `lambda_rates()`.
+
+**General, to add to MPM**
+
+- Movement among named populations by class (stream to lake outmigration;
+  recruits of lake spawners placed in the reaches where they were born).
+- First-year survival as named steps (egg to hatch, hatch to age 1), with
+  the numbers after each step returned.
+
+**General but small; not now**
+
+- Removal or addition of a given number of animals (harvest, stocking,
+  translocation). The `after` step does it in a few lines.
+- A ceiling on recruits. The form of density dependence is unresolved with
+  the trout project's advisors.
+
+**Stays in the trout code**
+
+- Water years: correlated lake level and streamflow with trends; the year
+  effect shared by survival rates.
+- The functions from covariates and parameter draws to rates, and the caps
+  and fixed effects in them.
+- Dry reaches emptied; low-water rules; the "over the limit" rates.
+- New fish entering the lake from an estimated series (`recruit_entry`).
+- Starting numbers and the split by sex.
+
+**Found while sorting, fixed 2026-12-24**: with `surv_repro`, a class with
+a breeding share and no fecundity (males that spawn) was never drawn as
+breeding, so all its animals survived as non-breeders while the matrix used
+the weighted average. Breeders are now drawn in such classes when
+`surv_repro` is given. A ceiling on breeders counts classes with fecundity
+only.

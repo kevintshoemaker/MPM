@@ -290,3 +290,16 @@ test_that("breeding status as classes: skipped breeding, and breeders that keep 
   expect_true(near(w$N[,2],20*0.9-(20*0.9*0.5/(40*0.8*0.3+20*0.9*0.5))*30*0.15,z=6))
   expect_equal(rowSums(w$N)-rowSums(w$recruits)+rowSums(w$deaths),rowSums(N))
 })
+
+test_that("breeders that leave no young of their own (males) still pay the survival cost of breeding", {
+  # classes: female, male; both breed with probability 0.6, only females have fecundity
+  x = rate_table(surv=c(0.9,0.9),to=rbind(1,2),prob=rbind(1,1),frac_repro=c(0.6,0.6),fec=c(2,0),fys=0.3,
+                 born_into=1:2,born_share=c(0.5,0.5),surv_repro=c(0.5,0.4))
+  set.seed(15); P = 1e5; N = matrix(c(50,50),P,2,byrow=TRUE)
+  y = project_year(N,x); M = rate_matrix(x,1)
+  expect_true(near(y$breeders[,2],30)); expect_true(near(y$deaths[,2],30*0.6+20*0.1))
+  for(c in 1:2) expect_true(near(y$N[,c],(M%*%c(50,50))[c]))
+  # a ceiling on breeders limits the classes with fecundity only
+  z = project_year(N,x,cap=list(breeders=TRUE,n=10))
+  expect_true(all(z$breeders[,1]<=10)); expect_true(near(z$breeders[,2],30))
+})
