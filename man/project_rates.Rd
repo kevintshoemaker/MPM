@@ -24,7 +24,8 @@ class, or a vector for one population.}
 
 \item{index, cap}{As for \code{\link[=project_year]{project_year()}}.}
 
-\item{after}{Optional function of the year and the numbers, returning
+\item{after}{Optional function of the year, the numbers and, if it takes
+a third argument, the year's result from \code{\link[=project_year]{project_year()}}; it returns
 numbers.}
 
 \item{keep}{\code{"totals"} (the default), \code{"all"}, or a function of the year
@@ -34,7 +35,9 @@ and the numbers.}
 A list of class \code{"mpm_projection"} with \code{N}, the numbers at the
 end; \code{totals}, the number in each class summed over populations, one
 row per year from year 0; \code{events}, the breeders, births, recruits,
-deaths and blocked arrivals of each year, summed over populations; and
+deaths and blocked arrivals of each year, summed over populations
+(with \code{fys_steps} in the rate table, also the young alive after each
+step); and
 \code{kept}: with \code{keep = "all"} an array of populations by classes by
 years, with a function a list of its results.
 }
@@ -57,8 +60,11 @@ only.
 }
 
 \code{after}, if given, is a function of the year and the numbers that returns
-the numbers to carry forward. Use it for steps that MPM does not do, such
-as dispersal or harvest.
+the numbers to carry forward. Use it for movement among populations (see
+\code{\link[=move_year]{move_year()}}) and for steps that MPM does not do, such as harvest. If
+the function takes a third argument it also receives the year's result
+from \code{\link[=project_year]{project_year()}}, so that, for example, the year's recruits can be
+moved apart from older animals.
 
 Storing every population in every year can take a great deal of memory,
 so by default only totals are kept. \code{keep = "all"} also returns the full

@@ -58,6 +58,19 @@
   keeps breeders and non-breeders of an age apart in the rate table without 
   changing the matrix or the growth rate.
 
+* New `move_year()` moves whole animals among a few named populations: 
+  each animal stays, moves to one other population or leaves. The 
+  probabilities are given by route and class, as a data frame or an array. 
+  Use it in the `after` step of `project_rates()`, which now also passes 
+  the year's events to a function with a third argument, so recruits can be 
+  moved apart from older animals.
+
+* `rate_table()` gains `fys_steps`: first-year survival as named steps (for 
+  example egg to hatching, hatching to age 1). `project_year()` draws the 
+  steps in turn and returns the young alive after each; `project_rates()` 
+  adds them to its yearly events. Matrices and growth rates use the product 
+  and do not change.
+
 * `rate_table()` gains `surv_repro`, the survival of animals that breed in 
   the year, for models in which survival depends on breeding. 
   `rate_matrix()`, `lambda_rates()` and `r0_rates()` use the average of the 

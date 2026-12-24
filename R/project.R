@@ -142,9 +142,11 @@ read_cap <- function(cap,x,P){
 #'   by class), `births` (per population), `recruits` (population by newborn
 #'   class) and `blocked` (per population: arrivals, or would-be breeders,
 #'   held back by the ceiling). With a ceiling on breeders, `breeders` holds
-#'   those that bred.
+#'   those that bred. If the rate table has `fys_steps`, `steps` holds the
+#'   young alive after each step (population by step); otherwise it is
+#'   `NULL`.
 #'
-#' @seealso [project_rates()], [rate_table()]
+#' @seealso [project_rates()], [move_year()], [rate_table()]
 #'
 #' @examples
 #' # 1,000 populations with the same rates, 20 juveniles and 10 adults each
@@ -205,11 +207,17 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
   births = numeric(P); w = which(lam>0)
   if(length(w)) births[w] = stats::rpois(length(w),lam[w])
   rec = matrix(0,P,K); left = births; pl = rep(1,P)
+  # first-year survival in named steps: drawn in turn before the split among newborn classes
+  st = x$fys_steps; steps = NULL
+  if(!is.null(st)){
+    steps = matrix(0,P,ncol(st),dimnames=list(rownames(N),colnames(st)))
+    for(s in seq_len(ncol(st))) steps[,s] = left = draw_binom(left,pick(st,s))
+  }
   for(k in seq_len(K)){
     sh = pick(x$born_share,k)
     b = if(k==K) left else draw_binom(left,if(k==1) sh else share_left(sh,pl))
     left = left - b; pl = pl - sh
-    rec[,k] = draw_binom(b,pick(x$fys,k))
+    rec[,k] = if(is.null(st)) draw_binom(b,pick(x$fys,k)) else b
   }
 
   # survival and destinations: one fate per animal
@@ -250,7 +258,7 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
   dimnames(new) = dimnames(br) = dimnames(dead) = list(rownames(N),nm)
   colnames(rec) = nm[x$born_into]
   if(vec) new = new[1,]
-  list(N=new,breeders=br,births=births,recruits=rec,deaths=dead,blocked=blocked)
+  list(N=new,breeders=br,births=births,recruits=rec,deaths=dead,blocked=blocked,steps=steps)
 }
 
 #' Project populations over many years
@@ -272,8 +280,11 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 #'   only.
 #'
 #' `after`, if given, is a function of the year and the numbers that returns
-#' the numbers to carry forward. Use it for steps that MPM does not do, such
-#' as dispersal or harvest.
+#' the numbers to carry forward. Use it for movement among populations (see
+#' [move_year()]) and for steps that MPM does not do, such as harvest. If
+#' the function takes a third argument it also receives the year's result
+#' from [project_year()], so that, for example, the year's recruits can be
+#' moved apart from older animals.
 #'
 #' Storing every population in every year can take a great deal of memory,
 #' so by default only totals are kept. `keep = "all"` also returns the full
@@ -285,7 +296,8 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 #' @param rates A rate table, a list of them, or a function; see Details.
 #' @param years Number of years to project.
 #' @param index,cap As for [project_year()].
-#' @param after Optional function of the year and the numbers, returning
+#' @param after Optional function of the year, the numbers and, if it takes
+#'   a third argument, the year's result from [project_year()]; it returns
 #'   numbers.
 #' @param keep `"totals"` (the default), `"all"`, or a function of the year
 #'   and the numbers.
@@ -293,7 +305,9 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 #' @return A list of class `"mpm_projection"` with `N`, the numbers at the
 #'   end; `totals`, the number in each class summed over populations, one
 #'   row per year from year 0; `events`, the breeders, births, recruits,
-#'   deaths and blocked arrivals of each year, summed over populations; and
+#'   deaths and blocked arrivals of each year, summed over populations
+#'   (with `fys_steps` in the rate table, also the young alive after each
+#'   step); and
 #'   `kept`: with `keep = "all"` an array of populations by classes by
 #'   years, with a function a list of its results.
 #'
@@ -349,9 +363,11 @@ project_rates <- function(N,rates,years,index=NULL,cap=NULL,after=NULL,keep="tot
     y = project_year(N,r,ix,cp)
     N = y$N
     if(t==1 && is.null(colnames(totals))) colnames(totals) = colnames(N)
-    events[t,] = c(sum(y$breeders),sum(y$births),sum(y$recruits),sum(y$deaths),sum(y$blocked))
+    if(t==1 && !is.null(y$steps)) events = cbind(events,matrix(0,years,ncol(y$steps),dimnames=list(NULL,colnames(y$steps))))
+    events[t,1:5] = c(sum(y$breeders),sum(y$births),sum(y$recruits),sum(y$deaths),sum(y$blocked))
+    if(!is.null(y$steps) && ncol(events)==5+ncol(y$steps)) events[t,-(1:5)] = colSums(y$steps)
     if(!is.null(after)){
-      N = after(t,N)
+      N = if(length(formals(after))>2) after(t,N,y) else after(t,N)
       if(!is.matrix(N) || nrow(N)!=P || ncol(N)!=C || anyNA(N) || any(N<0) || any(N!=floor(N))) stop("'after' must return whole numbers for the same populations and classes (year ",t,")")
     }
     store(t,N)

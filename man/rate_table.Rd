@@ -15,7 +15,8 @@ rate_table(
   born_share = 1,
   classes = NULL,
   lambda_ref = NULL,
-  surv_repro = NULL
+  surv_repro = NULL,
+  fys_steps = NULL
 )
 }
 \arguments{
@@ -52,11 +53,19 @@ probabilities were derived (AAS models), one value per rate set.}
 \item{surv_repro}{Optional. Survival of the animals that breed in the
 year, in the same form as \code{surv}, which then applies to those that do
 not breed. Leave out when survival does not depend on breeding.}
+
+\item{fys_steps}{Optional. First-year survival as a series of steps, for
+example from egg to hatching and from hatching to age 1: a named vector,
+or a matrix with one row per rate set and one named column per step.
+\code{fys} may then be left out; if given it must equal the product of the
+steps, so the steps apply to every newborn class alike. Matrices and
+growth rates use only the product. \code{\link[=project_year]{project_year()}} draws the steps in
+turn and returns the young alive after each.}
 }
 \value{
 A list of class \code{"mpm_rates"} with elements \code{surv}, \code{to}, \code{prob},
 \code{frac_repro}, \code{fec}, \code{fys}, \code{born_into}, \code{born_share}, \code{classes},
-\code{lambda_ref} and \code{surv_repro}.
+\code{lambda_ref}, \code{surv_repro} and \code{fys_steps}.
 }
 \description{
 A rate table describes \code{n} rate sets over \code{C} classes, keeping survival

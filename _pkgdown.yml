@@ -45,6 +45,7 @@ reference:
   contents:
   - project_year
   - project_rates
+  - move_year
 - title: Building blocks
   contents:
   - vari_dur

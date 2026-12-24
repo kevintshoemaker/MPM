@@ -59,10 +59,17 @@
 #' @param surv_repro Optional. Survival of the animals that breed in the
 #'   year, in the same form as `surv`, which then applies to those that do
 #'   not breed. Leave out when survival does not depend on breeding.
+#' @param fys_steps Optional. First-year survival as a series of steps, for
+#'   example from egg to hatching and from hatching to age 1: a named vector,
+#'   or a matrix with one row per rate set and one named column per step.
+#'   `fys` may then be left out; if given it must equal the product of the
+#'   steps, so the steps apply to every newborn class alike. Matrices and
+#'   growth rates use only the product. [project_year()] draws the steps in
+#'   turn and returns the young alive after each.
 #'
 #' @return A list of class `"mpm_rates"` with elements `surv`, `to`, `prob`,
 #'   `frac_repro`, `fec`, `fys`, `born_into`, `born_share`, `classes`,
-#'   `lambda_ref` and `surv_repro`.
+#'   `lambda_ref`, `surv_repro` and `fys_steps`.
 #'
 #' @seealso [rate_matrix()], [rates_from_matrix()]
 #'
@@ -83,7 +90,8 @@
 #'
 #' @export
 rate_table <- function(surv,to,prob=NULL,frac_repro=0,fec=0,fys=1,born_into=1L,born_share=1,
-                       classes=NULL,lambda_ref=NULL,surv_repro=NULL){
+                       classes=NULL,lambda_ref=NULL,surv_repro=NULL,fys_steps=NULL){
+  nofys = missing(fys)
   if(!is.matrix(surv)) surv = matrix(surv,1)
   C = ncol(surv)
   if(!is.matrix(to)) to = matrix(to,ncol=1)
@@ -99,6 +107,11 @@ rate_table <- function(surv,to,prob=NULL,frac_repro=0,fec=0,fys=1,born_into=1L,b
     stop("'prob' needs dimensions rate set x class x destination")
   if(!is.matrix(frac_repro)) frac_repro = matrix(frac_repro,1,C,byrow=TRUE)
   if(!is.matrix(fec)) fec = matrix(fec,1,C,byrow=TRUE)
+  if(!is.null(fys_steps)){
+    if(!is.matrix(fys_steps)) fys_steps = matrix(fys_steps,1,dimnames=list(NULL,names(fys_steps)))
+    if(is.null(colnames(fys_steps))) colnames(fys_steps) = paste0("step",seq_len(ncol(fys_steps)))
+    if(nofys) fys = apply(fys_steps,1,prod)    # fys = product of the steps
+  }
   if(!is.matrix(fys)) fys = matrix(fys,length(fys),K)
   if(!is.matrix(born_share)) born_share = matrix(born_share,1,K,byrow=TRUE)
   if(ncol(frac_repro)!=C || ncol(fec)!=C) stop("'frac_repro' and 'fec' need one column per class")
@@ -110,7 +123,8 @@ rate_table <- function(surv,to,prob=NULL,frac_repro=0,fec=0,fys=1,born_into=1L,b
 
   nr = c(surv=nrow(surv),prob=dim(prob)[1],frac_repro=nrow(frac_repro),fec=nrow(fec),
          fys=nrow(fys),born_share=nrow(born_share),lambda_ref=length(lambda_ref),
-         surv_repro=if(is.null(surv_repro)) 0 else nrow(surv_repro))
+         surv_repro=if(is.null(surv_repro)) 0 else nrow(surv_repro),
+         fys_steps=if(is.null(fys_steps)) 0 else nrow(fys_steps))
   n = max(nr)
   bad = names(nr)[!nr%in%c(0,1,n)]
   if(length(bad)) stop("number of rate sets differs among elements: ",paste(bad,collapse=", "))
@@ -120,6 +134,7 @@ rate_table <- function(surv,to,prob=NULL,frac_repro=0,fec=0,fys=1,born_into=1L,b
   if(dim(prob)[1]!=n) prob = prob[rep(1,n),,,drop=FALSE]
   if(length(lambda_ref)==1) lambda_ref = rep(lambda_ref,n)
   if(!is.null(surv_repro)) surv_repro = rows(surv_repro)
+  if(!is.null(fys_steps)) fys_steps = rows(fys_steps)
 
   if(is.null(classes)) classes = paste0("c",seq_len(C))
   if(!is.data.frame(classes)) classes = data.frame(name=as.character(classes),stringsAsFactors=FALSE)
@@ -131,7 +146,8 @@ rate_table <- function(surv,to,prob=NULL,frac_repro=0,fec=0,fys=1,born_into=1L,b
 
   x = structure(list(surv=surv,to=to,prob=prob,frac_repro=frac_repro,fec=fec,fys=fys,
                      born_into=as.integer(born_into),born_share=born_share,
-                     classes=classes,lambda_ref=lambda_ref,surv_repro=surv_repro), class="mpm_rates")
+                     classes=classes,lambda_ref=lambda_ref,surv_repro=surv_repro,
+                     fys_steps=fys_steps), class="mpm_rates")
   check_rate_table(x)
   x
 }
@@ -160,6 +176,11 @@ check_rate_table <- function(x,tol=1e-8){
   unit(x$surv,"surv"); unit(x$frac_repro,"frac_repro"); unit(x$fys,"fys")
   unit(x$prob,"prob"); unit(x$born_share,"born_share")
   if(!is.null(x$surv_repro)) unit(x$surv_repro,"surv_repro")
+  if(!is.null(x$fys_steps)){
+    unit(x$fys_steps,"fys_steps")
+    bad = abs(x$fys-apply(x$fys_steps,1,prod))>tol
+    if(any(bad)) stop("'fys' must equal the product of 'fys_steps' for every newborn class",where(bad))
+  }
   bad = !is.finite(x$fec) | x$fec<0
   if(any(bad)) stop("'fec' must not be negative",where(bad))
 
@@ -332,6 +353,7 @@ print.mpm_rates <- function(x,...){
   cat("  ",nrow(x$surv)," rate set(s), ",ncol(x$surv)," classes, up to ",ncol(x$to),
       " destination(s) per class\n",sep="")
   cat("  newborns enter: ",paste(x$classes$name[x$born_into],collapse=", "),"\n",sep="")
+  if(!is.null(x$fys_steps)) cat("  first-year survival in steps: ",paste(colnames(x$fys_steps),collapse=", "),"\n",sep="")
   invisible(x)
 }
 
@@ -342,5 +364,6 @@ print.mpm_rates <- function(x,...){
   y$prob = y$prob[i,,,drop=FALSE]
   if(!is.null(y$lambda_ref)) y$lambda_ref = y$lambda_ref[i]
   if(!is.null(y$surv_repro)) y$surv_repro = y$surv_repro[i,,drop=FALSE]
+  if(!is.null(y$fys_steps)) y$fys_steps = y$fys_steps[i,,drop=FALSE]
   structure(y,class="mpm_rates")
 }

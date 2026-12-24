@@ -1128,3 +1128,37 @@ breeding, so all its animals survived as non-breeders while the matrix used
 the weighted average. Breeders are now drawn in such classes when
 `surv_repro` is given. A ceiling on breeders counts classes with fecundity
 only.
+
+### Movement and named first-year steps built (2026-12-24)
+
+Kevin approved the names `move_year()` and `fys_steps` and the design on
+2026-12-24.
+
+- **`move_year(N, move)`** (`R/move_year.R`, exported). `move` is a data
+  frame of routes (`from`, `to`, `prob`, optional `class`; `to = NA` is a
+  route out of the populations; animals not sent anywhere stay) or an array
+  of origin by destination by class with staying on the diagonal. One
+  multinomial per origin and class, so animals are conserved. Returns `N`,
+  `moved` (origin by destination by class) and `lost`. It loops over
+  populations and classes: for tens of populations, not a lattice.
+- **`after` in `project_rates()`** may take a third argument, the year's
+  result from `project_year()`, so the year's recruits can be moved apart
+  from older animals. Functions of two arguments work as before.
+- **`fys_steps`** (last argument of `rate_table()`): a named vector, or a
+  matrix of rate sets by steps. `fys` may be left out; if given it must
+  equal the product, so the steps are the same for every newborn class.
+  `project_year()` draws the steps in turn before the split among newborn
+  classes and returns `steps` (population by step); `project_rates()` adds
+  one column per step to `events`. The matrix, lambda and R0 use `fys`.
+- **Checks**: movement conserves animals exactly and matches the
+  probabilities in mean and variance; the two forms of `move` agree; with
+  steps, recruits have the same mean and variance as without; a made-up
+  lake and stream model (two rate sets, three populations, two sexes,
+  breeder survival, recruits of lake fish placed in the reaches, small fish
+  moving down to the lake) matches its expected numbers over 3,000 repeats.
+- **Simplification**: recruits are moved after first-year survival, at the
+  rates of the population where their parents live. Moving them between
+  steps needs the recruit draw split up; left until a case needs it.
+- **Not built**: a check for animals moved into a population where their
+  class has no survival (the projection's warning catches them the next
+  year); steps that differ among newborn classes.

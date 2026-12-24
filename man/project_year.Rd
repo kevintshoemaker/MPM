@@ -25,7 +25,9 @@ input, and the events of the year: \code{breeders} and \code{deaths} (population
 by class), \code{births} (per population), \code{recruits} (population by newborn
 class) and \code{blocked} (per population: arrivals, or would-be breeders,
 held back by the ceiling). With a ceiling on breeders, \code{breeders} holds
-those that bred.
+those that bred. If the rate table has \code{fys_steps}, \code{steps} holds the
+young alive after each step (population by step); otherwise it is
+\code{NULL}.
 }
 \description{
 Takes the numbers in each class of many populations and a rate table, and
@@ -106,5 +108,5 @@ mean(capped$blocked)
 
 }
 \seealso{
-\code{\link[=project_rates]{project_rates()}}, \code{\link[=rate_table]{rate_table()}}
+\code{\link[=project_rates]{project_rates()}}, \code{\link[=move_year]{move_year()}}, \code{\link[=rate_table]{rate_table()}}
 }
