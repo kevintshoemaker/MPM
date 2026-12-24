@@ -977,9 +977,18 @@ Kevin approved the design and the names on 2026-12-24. In `R/project.R`.
   distribution of adults); ceilings never exceeded by arrivals; breeding-
   dependent survival; rates by index, list and function. `do_unroll()` is
   still bit-identical on the snapshot.
-- **Speed.** 327,017 populations, two classes, with a ceiling: 0.8 s a year
-  (the tortoise function: 0.25 s; MPM makes more draws because recruits come
-  in steps). 100,000 populations with 25 age classes: 1 s a year.
+- **Speed** (re-timed 2026-12-24 after the breeder draw was skipped where
+  every animal breeds; the first figures, 0.8 s against 0.25 s, predate
+  that). Per year, rate building and the draw together, tortoise functions
+  against MPM: 15.8 against 15.0 ms at 4,124 populations (the number of
+  occupied cells at the start of a tortoise run), 394 against 370 ms at
+  100,000, 1.28 against 1.18 s at 327,017. The draw alone is 1.8 times
+  slower in MPM (148 against 82 ms at 327,017: one more binomial for
+  first-year survival, and the event tallies), but rate building takes
+  about twelve times as long as the draw and is 15% faster in MPM. In the
+  tortoise runs the projection block is about 1 s a year and dispersal
+  about 2 s, mostly raster reading and writing, so neither difference is
+  visible there.
 
 Not built: good and bad years generated inside MPM, movement among
 populations, first-year survival as named steps, ceilings for unrolled
