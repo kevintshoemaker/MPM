@@ -43,7 +43,7 @@ rates_age <- function(surv,mature,fec,fys,loop=TRUE,check=TRUE){
                      prob=array(1,c(n,A,1),list(NULL,nm,NULL)), frac_repro=mature, fec=fec, fys=fys,
                      born_into=1L, born_share=matrix(1,n,1),
                      classes=structure(list(name=nm,age=1:A),class="data.frame",row.names=c(NA,-A)),
-                     lambda_ref=NULL), class="mpm_rates")
+                     lambda_ref=NULL, surv_repro=NULL), class="mpm_rates")
   if(check) check_rate_table(x)
   x
 }

@@ -1,0 +1,338 @@
+# Stochastic projection ---------------------------------
+
+#' Draw counts where there is something to draw
+#'
+#' Internal helper. `rbinom()` on the entries with at least one trial.
+#'
+#' @param size Vector of numbers of trials.
+#' @param prob Vector of probabilities, one per entry.
+#'
+#' @return Numeric vector of counts.
+#'
+#' @keywords internal
+draw_binom <- function(size,prob){
+  out = numeric(length(size))
+  w = which(size>0)
+  if(length(w)) out[w] = stats::rbinom(length(w),size[w],prob[w])
+  out
+}
+
+#' Probability of one outcome among those not yet drawn
+#'
+#' Internal helper for drawing several outcomes one at a time: `p / left`,
+#' kept between 0 and 1, and 0 where nothing is left.
+#'
+#' @param p Probability of the outcome.
+#' @param left Probability not yet used by earlier outcomes.
+#'
+#' @return Numeric vector.
+#'
+#' @keywords internal
+share_left <- function(p,left){
+  q = p/left
+  q[!is.finite(q) | q<0] = 0
+  q[q>1] = 1
+  q
+}
+
+#' Read a ceiling on a class
+#'
+#' Internal helper. Checks the `cap` argument of [project_year()] against a
+#' rate table and returns the capped class, the ceiling of each population
+#' and the classes whose survivors can enter it.
+#'
+#' @param cap List with `class` and `n`.
+#' @param x A rate table.
+#' @param P Number of populations.
+#'
+#' @return `NULL` if `cap` is `NULL`; otherwise a list with `class`, `n` and
+#'   `from`.
+#'
+#' @keywords internal
+read_cap <- function(cap,x,P){
+  if(is.null(cap)) return(NULL)
+  if(!is.list(cap) || !all(c("class","n")%in%names(cap)) || length(cap$class)!=1) stop("'cap' must be a list with one 'class' and its ceiling 'n'")
+  j = if(is.character(cap$class)) match(cap$class,x$classes$name) else cap$class
+  if(is.na(j) || j<1 || j>ncol(x$surv)) stop("'cap': no such class")
+  if(!(is.numeric(cap$n) || all(is.na(cap$n))) || !length(cap$n)%in%c(1,P)) stop("'cap': 'n' needs one value, or one per population")
+  n = rep_len(cap$n,P); n[is.na(n)] = 0
+  from = setdiff(which(rowSums(x$to==j,na.rm=TRUE)>0),j)
+  stuck = from[rowSums(x$to[from,,drop=FALSE]==from,na.rm=TRUE)==0]
+  if(length(stuck)) stop("'cap': animals of class ",x$classes$name[stuck[1]]," cannot stay in their class, so they cannot be held back from class ",x$classes$name[j])
+  list(class=j,n=floor(n),from=from)
+}
+
+#' Project populations one year, with chance in who lives and breeds
+#'
+#' Takes the numbers in each class of many populations and a rate table, and
+#' draws the numbers one year later. Counts stay whole: every animal lives or
+#' dies, and moves to one class.
+#'
+#' @details
+#' The census is just before breeding. Within the year:
+#'
+#' 1. **Breeding.** The breeders of each class are a binomial draw on
+#'    `frac_repro`. Births are a Poisson draw on breeders times `fec`. Births
+#'    are shared among the newborn classes by `born_share`, and those that
+#'    survive their first year are a binomial draw on `fys`.
+#' 2. **Survival.** Each animal counted at the census has one fate: it dies,
+#'    or arrives in one of the destination classes of its class. With
+#'    `surv_repro` in the rate table, breeders and non-breeders survive at
+#'    their own rates.
+#' 3. **Ceiling**, if `cap` is given.
+#' 4. Next year's numbers are the arrivals plus the first-year survivors.
+#'
+#' With every animal breeding (`frac_repro = 1`), births followed by
+#' first-year survival have the same distribution as one Poisson draw on
+#' `fec * fys`.
+#'
+#' **Ceiling.** `cap = list(class = , n = )` limits the number in one class.
+#' Animals already in the class are not affected. Survivors arriving from
+#' other classes enter only while there is room under `n` after the class's
+#' own survivors; the rest stay in the class they came from. Nobody dies of
+#' crowding, and survival and breeding are unchanged. Where several classes
+#' feed the capped class, room is shared among their arrivals at random. A
+#' class whose animals cannot stay in it (an age class) cannot be held back,
+#' so a cap that would need that is an error.
+#'
+#' **Which rates apply to which population.** With one rate set per
+#' population, in order, nothing more is needed. One rate set is used for
+#' all populations. Otherwise `index` gives the rate set of each population;
+#' it may be `NA` for a population with no animals.
+#'
+#' A warning is given when animals are in a class that has neither survival
+#' nor breeding in their rate set, such as an age class beyond that
+#' population's maximum age: they would vanish without effect.
+#'
+#' Draws use R's random number generator; call `set.seed()` first for a
+#' repeatable result.
+#'
+#' @param N Numbers by class: a matrix with one row per population and one
+#'   column per class, or a vector for one population. Whole numbers.
+#' @param rates A rate table; see [rate_table()], [rates_aas()],
+#'   [rates_unroll()].
+#' @param index Optional integer vector: the rate set of each population.
+#' @param cap Optional ceiling: a list with `class` (name or number) and `n`
+#'   (one value, or one per population; `NA` is taken as 0, `Inf` as no
+#'   limit).
+#'
+#' @return A list with `N`, next year's numbers in the same shape as the
+#'   input, and the events of the year: `breeders` and `deaths` (population
+#'   by class), `births` (per population), `recruits` (population by newborn
+#'   class) and `blocked` (per population: arrivals held back by the
+#'   ceiling).
+#'
+#' @seealso [project_rates()], [rate_table()]
+#'
+#' @examples
+#' # 1,000 populations with the same rates, 20 juveniles and 10 adults each
+#' rt <- rates_aas(data.frame(fys = 0.45, js1 = 0.75, as = 0.96, f = 1.5,
+#'                            dur1 = 9))
+#' N <- cbind(juv1 = rep(20, 1000), adult = rep(10, 1000))
+#' set.seed(1)
+#' out <- project_year(N, rt)
+#' colMeans(out$N)
+#' drop(rate_matrix(rt) %*% c(20, 10))   # the expected numbers
+#'
+#' # no more than 12 adults in a population
+#' capped <- project_year(N, rt, cap = list(class = "adult", n = 12))
+#' max(capped$N[, "adult"])
+#' mean(capped$blocked)
+#'
+#' @export
+project_year <- function(N,rates,index=NULL,cap=NULL){
+  x = rates
+  if(!inherits(x,"mpm_rates")) stop("'rates' must be a rate table")
+  C = ncol(x$surv); n = nrow(x$surv); K = length(x$born_into)
+  vec = !is.matrix(N)
+  if(vec) N = matrix(N,1)
+  if(!is.numeric(N) || ncol(N)!=C) stop("'N' needs one column per class (",C,")")
+  if(anyNA(N) || any(N<0) || any(N!=floor(N))) stop("'N' must hold whole numbers that are not negative")
+  P = nrow(N); nm = x$classes$name
+  if(is.null(index)){
+    if(!n%in%c(1,P)) stop("'rates' has ",n," rate sets for ",P," populations: give 'index'")
+    idx = if(n==1) rep(1L,P) else NULL
+  } else {
+    idx = index
+    if(length(idx)!=P || any(idx<1 | idx>n | idx!=floor(idx),na.rm=TRUE)) stop("'index' needs one rate set (1 to ",n,") per population")
+    if(any(is.na(idx) & rowSums(N)>0)) stop("'index' is NA for a population that has animals (first is population ",which(is.na(idx) & rowSums(N)>0)[1],")")
+    idx[is.na(idx)] = 1L
+  }
+  pick = function(m,c) if(is.null(idx)) m[,c] else m[idx,c]
+  cp = read_cap(cap,x,P)
+  storage.mode(N) = "double"
+
+  # breeding: breeders, births, first-year survivors
+  br = matrix(0,P,C); lam = numeric(P)
+  for(c in which(colSums(x$frac_repro*x$fec)>0)){
+    fr = pick(x$frac_repro,c)
+    br[,c] = if(all(fr==1)) N[,c] else draw_binom(N[,c],fr)
+    lam = lam + br[,c]*pick(x$fec,c)
+  }
+  births = numeric(P); w = which(lam>0)
+  if(length(w)) births[w] = stats::rpois(length(w),lam[w])
+  rec = matrix(0,P,K); left = births; pl = rep(1,P)
+  for(k in seq_len(K)){
+    sh = pick(x$born_share,k)
+    b = if(k==K) left else draw_binom(left,if(k==1) sh else share_left(sh,pl))
+    left = left - b; pl = pl - sh
+    rec[,k] = draw_binom(b,pick(x$fys,k))
+  }
+
+  # survival and destinations: one fate per animal
+  new = dead = matrix(0,P,C); held = NULL; lost = 0
+  for(c in which(colSums(N)>0)){
+    s = if(is.null(x$surv_repro)) draw_binom(N[,c],pick(x$surv,c)) else
+      draw_binom(br[,c],pick(x$surv_repro,c)) + draw_binom(N[,c]-br[,c],pick(x$surv,c))
+    dead[,c] = N[,c] - s
+    lost = lost + sum(N[pick(x$surv,c)==0 & pick(x$frac_repro,c)*pick(x$fec,c)==0,c])
+    ds = which(!is.na(x$to[c,])); pl = rep(1,P)
+    for(d in ds){
+      p = if(is.null(idx)) x$prob[,c,d] else x$prob[idx,c,d]
+      m = if(d==ds[length(ds)]) s else draw_binom(s,if(d==ds[1]) p else share_left(p,pl))
+      s = s - m; pl = pl - p
+      j = x$to[c,d]
+      if(!is.null(cp) && j==cp$class && c!=j) held = cbind(held,m) else new[,j] = new[,j] + m
+    }
+  }
+
+  if(lost>0) warning(lost," animal(s) are in a class with no survival and no breeding in their rate set; they leave no trace")
+
+  # ceiling: arrivals enter while there is room; the rest stay where they were
+  blocked = numeric(P)
+  if(!is.null(cp) && !is.null(held)){
+    from = cp$from[colSums(N[,cp$from,drop=FALSE])>0]
+    room = pmax(0,cp$n-new[,cp$class])
+    take = pmin(rowSums(held),room); rest = rowSums(held)
+    for(i in seq_along(from)){
+      e = held[,i]; rest = rest - e
+      a = if(i==length(from)) take else stats::rhyper(P,e,rest,take)
+      take = take - a
+      new[,cp$class] = new[,cp$class] + a
+      new[,from[i]] = new[,from[i]] + e - a
+      blocked = blocked + e - a
+    }
+  }
+  for(k in seq_len(K)) new[,x$born_into[k]] = new[,x$born_into[k]] + rec[,k]
+
+  dimnames(new) = dimnames(br) = dimnames(dead) = list(rownames(N),nm)
+  colnames(rec) = nm[x$born_into]
+  if(vec) new = new[1,]
+  list(N=new,breeders=br,births=births,recruits=rec,deaths=dead,blocked=blocked)
+}
+
+#' Project populations over many years
+#'
+#' Repeats [project_year()], with rates that may change from year to year
+#' and may depend on the numbers present.
+#'
+#' @details
+#' `rates` can be:
+#'
+#' * a rate table, used every year;
+#' * a list of rate tables, one per year;
+#' * a function of the year (1, 2, ...) and the current numbers `N` that
+#'   returns a rate table. This is where rates that depend on climate or on
+#'   density come in: build the table from a [vital_rates()] model and that
+#'   year's covariates. The function may instead return a list with
+#'   elements `rates` and, optionally, `index` and `cap`, to change those by
+#'   year as well, for example to build rate sets for occupied populations
+#'   only.
+#'
+#' `after`, if given, is a function of the year and the numbers that returns
+#' the numbers to carry forward. Use it for steps that MPM does not do, such
+#' as dispersal or harvest.
+#'
+#' Storing every population in every year can take a great deal of memory,
+#' so by default only totals are kept. `keep = "all"` also returns the full
+#' record. A function given as `keep` is called with the year (0 for the
+#' start) and the numbers, and what it returns is stored.
+#'
+#' @param N Starting numbers: one row per population and one column per
+#'   class, or a vector for one population.
+#' @param rates A rate table, a list of them, or a function; see Details.
+#' @param years Number of years to project.
+#' @param index,cap As for [project_year()].
+#' @param after Optional function of the year and the numbers, returning
+#'   numbers.
+#' @param keep `"totals"` (the default), `"all"`, or a function of the year
+#'   and the numbers.
+#'
+#' @return A list of class `"mpm_projection"` with `N`, the numbers at the
+#'   end; `totals`, the number in each class summed over populations, one
+#'   row per year from year 0; `events`, the breeders, births, recruits,
+#'   deaths and blocked arrivals of each year, summed over populations; and
+#'   `kept`: with `keep = "all"` an array of populations by classes by
+#'   years, with a function a list of its results.
+#'
+#' @seealso [project_year()], [vital_rates()]
+#'
+#' @examples
+#' # 500 populations for 20 years at constant rates
+#' rt <- rates_aas(data.frame(fys = 0.45, js1 = 0.75, as = 0.96, f = 1.5,
+#'                            dur1 = 9))
+#' N0 <- cbind(juv1 = rep(20, 500), adult = rep(10, 500))
+#' set.seed(1)
+#' out <- project_rates(N0, rt, years = 20)
+#' out
+#' tail(out$totals, 3)
+#'
+#' # fecundity falls as adults approach 30: rates rebuilt each year
+#' model <- vital_rates(fys = 0.45, js = 0.75, as = 0.96,
+#'                      f = ~ 1.5 * pmax(0, 1 - adults / 30), dur = 9)
+#' dd <- function(year, N) rates_aas(model(data.frame(adults = N[, "adult"])))
+#' out2 <- project_rates(N0, dd, years = 20,
+#'                       keep = function(year, N) mean(rowSums(N) == 0))
+#' unlist(out2$kept)   # share of populations extinct, by year
+#'
+#' @export
+project_rates <- function(N,rates,years,index=NULL,cap=NULL,after=NULL,keep="totals"){
+  vec = !is.matrix(N)
+  if(vec) N = matrix(N,1)
+  if(!is.numeric(years) || length(years)!=1 || years<1 || years!=floor(years)) stop("'years' must be a whole number of at least 1")
+  fixed = inherits(rates,"mpm_rates")
+  if(!fixed && !is.function(rates) && !(is.list(rates) && length(rates)>=years && all(vapply(rates,inherits,TRUE,"mpm_rates"))))
+    stop("'rates' must be a rate table, a list with one rate table per year, or a function of the year and the numbers")
+  if(!is.null(after) && !is.function(after)) stop("'after' must be a function of the year and the numbers")
+  kf = is.function(keep)
+  if(!kf && !(is.character(keep) && length(keep)==1 && keep%in%c("totals","all"))) stop("'keep' must be \"totals\", \"all\" or a function")
+  P = nrow(N); C = ncol(N)
+  totals = matrix(0,years+1,C,dimnames=list(0:years,colnames(N)))
+  events = matrix(0,years,5,dimnames=list(1:years,c("breeders","births","recruits","deaths","blocked")))
+  kept = if(kf) vector("list",years+1) else if(keep=="all") array(0,c(P,C,years+1),list(rownames(N),colnames(N),0:years)) else NULL
+  store = function(t,N){
+    totals[t+1,] <<- colSums(N)
+    if(kf) kept[t+1] <<- list(keep(t,N)) else if(!is.null(kept)) kept[,,t+1] <<- N
+  }
+  store(0,N)
+  for(t in seq_len(years)){
+    r = if(fixed) rates else if(is.function(rates)) rates(t,N) else rates[[t]]
+    ix = index; cp = cap
+    if(!inherits(r,"mpm_rates")){
+      if(!is.list(r) || !inherits(r$rates,"mpm_rates")) stop("the 'rates' function must return a rate table, or a list with a rate table called 'rates' (year ",t,")")
+      if(!is.null(r$index)) ix = r$index
+      if(!is.null(r$cap)) cp = r$cap
+      r = r$rates
+    }
+    y = project_year(N,r,ix,cp)
+    N = y$N
+    if(t==1 && is.null(colnames(totals))) colnames(totals) = colnames(N)
+    events[t,] = c(sum(y$breeders),sum(y$births),sum(y$recruits),sum(y$deaths),sum(y$blocked))
+    if(!is.null(after)){
+      N = after(t,N)
+      if(!is.matrix(N) || nrow(N)!=P || ncol(N)!=C || anyNA(N) || any(N<0) || any(N!=floor(N))) stop("'after' must return whole numbers for the same populations and classes (year ",t,")")
+    }
+    store(t,N)
+  }
+  if(vec) N = N[1,]
+  structure(list(N=N,totals=totals,events=events,kept=kept),class="mpm_projection")
+}
+
+#' @export
+print.mpm_projection <- function(x,...){
+  yrs = nrow(x$totals)-1; tot = rowSums(x$totals)
+  cat("Projection of ",if(is.matrix(x$N)) nrow(x$N) else 1," population(s) over ",yrs," year(s)\n",sep="")
+  cat("  total at the start: ",format(tot[1],big.mark=","),"; at the end: ",format(tot[yrs+1],big.mark=","),"\n",sep="")
+  if(is.matrix(x$N)) cat("  populations with no animals at the end: ",sum(rowSums(x$N)==0),"\n",sep="")
+  invisible(x)
+}

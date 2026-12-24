@@ -18,10 +18,10 @@ rate_chain <- function(x){
   n = nrow(x$surv); C = ncol(x$surv)
   d = x$to - seq_len(C)
   if(length(x$born_into)!=1 || x$born_into!=1 || any(!is.na(d) & d!=0 & d!=1)) return(NULL)
-  P = G = matrix(0,n,C)
+  P = G = matrix(0,n,C); sv = surv_mean(x)
   for(k in seq_len(ncol(x$to))){
     s = which(d[,k]==0); g = which(d[,k]==1)
-    P[,s] = x$surv[,s]*x$prob[,s,k]; G[,g] = x$surv[,g]*x$prob[,g,k]
+    P[,s] = sv[,s]*x$prob[,s,k]; G[,g] = sv[,g]*x$prob[,g,k]
   }
   list(P=P, G=G, Fm=unname(x$frac_repro*x$fec*x$fys[,1]))
 }

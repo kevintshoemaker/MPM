@@ -25,6 +25,12 @@
 #' table from vital rates where you can; [rates_from_matrix()] is for
 #' matrices that are already split into the two parts.
 #'
+#' **Survival that depends on breeding.** With `surv_repro`, the breeders of
+#' a class survive with that probability and the rest with `surv`. The
+#' projection matrix uses the average of the two, weighted by `frac_repro`;
+#' [project_year()] draws the breeders first and then each group's survivors.
+#' Destinations are the same for both groups.
+#'
 #' Values are recycled over rate sets. A vector given for `surv`,
 #' `frac_repro` or `fec` is one value per class; a matrix has one row per rate
 #' set. A vector given for `fys` is one value per rate set, and a vector given
@@ -50,10 +56,13 @@
 #'   `stage`, `sex`).
 #' @param lambda_ref Optional. The growth rate assumed when the transition
 #'   probabilities were derived (AAS models), one value per rate set.
+#' @param surv_repro Optional. Survival of the animals that breed in the
+#'   year, in the same form as `surv`, which then applies to those that do
+#'   not breed. Leave out when survival does not depend on breeding.
 #'
 #' @return A list of class `"mpm_rates"` with elements `surv`, `to`, `prob`,
-#'   `frac_repro`, `fec`, `fys`, `born_into`, `born_share`, `classes` and
-#'   `lambda_ref`.
+#'   `frac_repro`, `fec`, `fys`, `born_into`, `born_share`, `classes`,
+#'   `lambda_ref` and `surv_repro`.
 #'
 #' @seealso [rate_matrix()], [rates_from_matrix()]
 #'
@@ -74,7 +83,7 @@
 #'
 #' @export
 rate_table <- function(surv,to,prob=NULL,frac_repro=0,fec=0,fys=1,born_into=1L,born_share=1,
-                       classes=NULL,lambda_ref=NULL){
+                       classes=NULL,lambda_ref=NULL,surv_repro=NULL){
   if(!is.matrix(surv)) surv = matrix(surv,1)
   C = ncol(surv)
   if(!is.matrix(to)) to = matrix(to,ncol=1)
@@ -93,10 +102,15 @@ rate_table <- function(surv,to,prob=NULL,frac_repro=0,fec=0,fys=1,born_into=1L,b
   if(!is.matrix(fys)) fys = matrix(fys,length(fys),K)
   if(!is.matrix(born_share)) born_share = matrix(born_share,1,K,byrow=TRUE)
   if(ncol(frac_repro)!=C || ncol(fec)!=C) stop("'frac_repro' and 'fec' need one column per class")
+  if(!is.null(surv_repro)){
+    if(!is.matrix(surv_repro)) surv_repro = matrix(surv_repro,1)
+    if(ncol(surv_repro)!=C) stop("'surv_repro' needs one column per class")
+  }
   if(ncol(fys)!=K || ncol(born_share)!=K) stop("'fys' and 'born_share' need one column per newborn class")
 
   nr = c(surv=nrow(surv),prob=dim(prob)[1],frac_repro=nrow(frac_repro),fec=nrow(fec),
-         fys=nrow(fys),born_share=nrow(born_share),lambda_ref=length(lambda_ref))
+         fys=nrow(fys),born_share=nrow(born_share),lambda_ref=length(lambda_ref),
+         surv_repro=if(is.null(surv_repro)) 0 else nrow(surv_repro))
   n = max(nr)
   bad = names(nr)[!nr%in%c(0,1,n)]
   if(length(bad)) stop("number of rate sets differs among elements: ",paste(bad,collapse=", "))
@@ -105,17 +119,19 @@ rate_table <- function(surv,to,prob=NULL,frac_repro=0,fec=0,fys=1,born_into=1L,b
   fys = rows(fys); born_share = rows(born_share)
   if(dim(prob)[1]!=n) prob = prob[rep(1,n),,,drop=FALSE]
   if(length(lambda_ref)==1) lambda_ref = rep(lambda_ref,n)
+  if(!is.null(surv_repro)) surv_repro = rows(surv_repro)
 
   if(is.null(classes)) classes = paste0("c",seq_len(C))
   if(!is.data.frame(classes)) classes = data.frame(name=as.character(classes),stringsAsFactors=FALSE)
   if(nrow(classes)!=C || !"name"%in%names(classes)) stop("'classes' needs one name per class")
   dimnames(surv) = dimnames(frac_repro) = dimnames(fec) = list(NULL,classes$name)
+  if(!is.null(surv_repro)) dimnames(surv_repro) = list(NULL,classes$name)
   dimnames(prob) = list(NULL,classes$name,NULL)
   dimnames(to) = list(classes$name,NULL)
 
   x = structure(list(surv=surv,to=to,prob=prob,frac_repro=frac_repro,fec=fec,fys=fys,
                      born_into=as.integer(born_into),born_share=born_share,
-                     classes=classes,lambda_ref=lambda_ref), class="mpm_rates")
+                     classes=classes,lambda_ref=lambda_ref,surv_repro=surv_repro), class="mpm_rates")
   check_rate_table(x)
   x
 }
@@ -143,6 +159,7 @@ check_rate_table <- function(x,tol=1e-8){
   }
   unit(x$surv,"surv"); unit(x$frac_repro,"frac_repro"); unit(x$fys,"fys")
   unit(x$prob,"prob"); unit(x$born_share,"born_share")
+  if(!is.null(x$surv_repro)) unit(x$surv_repro,"surv_repro")
   bad = !is.finite(x$fec) | x$fec<0
   if(any(bad)) stop("'fec' must not be negative",where(bad))
 
@@ -161,6 +178,22 @@ check_rate_table <- function(x,tol=1e-8){
   if(any(bad)) stop("'born_share' must sum to 1 over the newborn classes (rate set ",which(bad)[1],")")
   if(!is.null(x$lambda_ref) && (anyNA(x$lambda_ref) || any(x$lambda_ref<0))) stop("'lambda_ref' must not be negative")
   invisible(x)
+}
+
+#' Mean survival of each class
+#'
+#' Internal helper. Survival averaged over breeders and non-breeders:
+#' `frac_repro * surv_repro + (1 - frac_repro) * surv`, or `surv` when
+#' survival does not depend on breeding.
+#'
+#' @param x A rate table.
+#'
+#' @return Matrix with one row per rate set and one column per class.
+#'
+#' @keywords internal
+surv_mean <- function(x){
+  if(is.null(x$surv_repro)) return(x$surv)
+  x$frac_repro*x$surv_repro + (1-x$frac_repro)*x$surv
 }
 
 #' Projection matrix of one rate set
@@ -188,10 +221,11 @@ check_rate_table <- function(x,tol=1e-8){
 rate_matrix <- function(x,i=1,parts=FALSE){
   C = ncol(x$surv); nm = x$classes$name
   U = F = matrix(0,C,C,dimnames=list(nm,nm))
+  s = if(is.null(x$surv_repro)) x$surv[i,] else surv_mean(x)[i,]
   for(d in seq_len(ncol(x$to))){
     ok = which(!is.na(x$to[,d]))
     ij = cbind(x$to[ok,d],ok)
-    U[ij] = U[ij] + x$surv[i,ok]*x$prob[i,ok,d]    # U[to,from] = surv * prob
+    U[ij] = U[ij] + s[ok]*x$prob[i,ok,d]    # U[to,from] = surv * prob
   }
   # F[born_into,from] = frac_repro * fec * born_share * fys
   F[x$born_into,] = outer(x$born_share[i,]*x$fys[i,], x$frac_repro[i,]*x$fec[i,])
@@ -307,5 +341,6 @@ print.mpm_rates <- function(x,...){
   for(k in c("surv","frac_repro","fec","fys","born_share")) y[[k]] = y[[k]][i,,drop=FALSE]
   y$prob = y$prob[i,,,drop=FALSE]
   if(!is.null(y$lambda_ref)) y$lambda_ref = y$lambda_ref[i]
+  if(!is.null(y$surv_repro)) y$surv_repro = y$surv_repro[i,,drop=FALSE]
   structure(y,class="mpm_rates")
 }

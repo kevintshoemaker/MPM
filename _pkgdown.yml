@@ -38,6 +38,13 @@ reference:
   - prob_from_logits
   - lambda_rates
   - r0_rates
+- title: Simulating populations
+  desc: >
+    Whole animals, with chance in who lives and breeds, for many populations
+    at once.
+  contents:
+  - project_year
+  - project_rates
 - title: Building blocks
   contents:
   - vari_dur

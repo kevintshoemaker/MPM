@@ -39,3 +39,24 @@ do_aas_exact_vec <- function(js,as,f,t,tol=1e-12,maxit=100){
   gam <- ifelse(sl==1, 1/t, (sl^(t-1)*(1-sl)) / (1-sl^t))
   data.frame(stay=js*(1-gam), mature=js*gam, fec=f, adsurv=as, lambda=lam)
 }
+
+# Tortoise model's yearly draw ---------------------------------
+# do.stoch.proj() from the gopher tortoise range-wide PVA (2026-11-18 version), copied unchanged; for tests only
+
+do.stoch.proj <- function(juv,ad,rates,ceil=Inf){
+  juv <- floor(juv); ad <- floor(ad)
+  n <- length(juv)
+  ceil <- rep_len(ceil,n); ceil[is.na(ceil)] <- 0
+
+  ad_surv <- rbinom(n,ad,rates$adsurv)
+  stay <- rbinom(n,juv,rates$stay)
+  p_mature <- ifelse(rates$stay < 1, pmin(1,rates$mature/(1-rates$stay)), 0)   # among those that did not stay
+  mature <- rbinom(n,juv-stay,p_mature)
+
+  room <- pmax(0,floor(ceil-ad_surv))
+  matured <- pmin(mature,room)
+  blocked <- mature-matured       # would have matured; no room, so they remain juveniles
+
+  cbind(rpois(n,ad*rates$fec) + stay + blocked,
+        ad_surv + matured)
+}

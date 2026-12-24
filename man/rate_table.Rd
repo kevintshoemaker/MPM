@@ -14,7 +14,8 @@ rate_table(
   born_into = 1L,
   born_share = 1,
   classes = NULL,
-  lambda_ref = NULL
+  lambda_ref = NULL,
+  surv_repro = NULL
 )
 }
 \arguments{
@@ -47,11 +48,15 @@ with one row per class and a \code{name} column (and, for example, \code{age},
 
 \item{lambda_ref}{Optional. The growth rate assumed when the transition
 probabilities were derived (AAS models), one value per rate set.}
+
+\item{surv_repro}{Optional. Survival of the animals that breed in the
+year, in the same form as \code{surv}, which then applies to those that do
+not breed. Leave out when survival does not depend on breeding.}
 }
 \value{
 A list of class \code{"mpm_rates"} with elements \code{surv}, \code{to}, \code{prob},
-\code{frac_repro}, \code{fec}, \code{fys}, \code{born_into}, \code{born_share}, \code{classes} and
-\code{lambda_ref}.
+\code{frac_repro}, \code{fec}, \code{fys}, \code{born_into}, \code{born_share}, \code{classes},
+\code{lambda_ref} and \code{surv_repro}.
 }
 \description{
 A rate table describes \code{n} rate sets over \code{C} classes, keeping survival
@@ -76,6 +81,12 @@ transitions are one fate per animal, births are counts, and a good or bad
 year acts on survival and fecundity, not on matrix entries. Build a rate
 table from vital rates where you can; \code{\link[=rates_from_matrix]{rates_from_matrix()}} is for
 matrices that are already split into the two parts.
+
+\strong{Survival that depends on breeding.} With \code{surv_repro}, the breeders of
+a class survive with that probability and the rest with \code{surv}. The
+projection matrix uses the average of the two, weighted by \code{frac_repro};
+\code{\link[=project_year]{project_year()}} draws the breeders first and then each group's survivors.
+Destinations are the same for both groups.
 
 Values are recycled over rate sets. A vector given for \code{surv},
 \code{frac_repro} or \code{fec} is one value per class; a matrix has one row per rate

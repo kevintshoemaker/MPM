@@ -933,3 +933,55 @@ In `R/vital_rates.R`, all exported (Kevin approved the names on 2026-12-24).
 
 Density as a covariate needs nothing new here: the projection will pass
 current numbers in `data`.
+
+### Stochastic projection built (2026-12-24)
+
+Kevin approved the design and the names on 2026-12-24. In `R/project.R`.
+
+- **`project_year(N, rates, index = NULL, cap = NULL)`**: numbers by class
+  (populations by classes) and a rate table in; next year's numbers and the
+  year's events out (`breeders`, `births`, `recruits`, `deaths`, `blocked`).
+  Order: breeders (binomial on `frac_repro`), births (one Poisson per
+  population on breeders x `fec`), share among newborn classes, first-year
+  survivors (binomial on `fys`); then one fate per animal (binomial
+  survival, destinations by conditional binomials); then the ceiling; then
+  recruits are added. Draws are made only where there are animals.
+- **Rates to populations.** One rate set per population, one for all, or
+  `index`; `index` may be `NA` for an empty population, so rate sets can be
+  built for occupied populations only, as the tortoise model does.
+- **Ceiling.** `cap = list(class, n)`: survivors arriving from other classes
+  enter while there is room under `n` after the class's own survivors; the
+  rest stay in their class of origin (several origins share the room by
+  hypergeometric draws). Recruits are not capped. Refused where an origin
+  class cannot be stayed in, which is every unrolled model: the open
+  question about ceilings for unrolled models stands.
+- **Survival that depends on breeding.** Optional rate-table element
+  `surv_repro` (new last argument of `rate_table()`): breeders survive at
+  `surv_repro`, the rest at `surv`. `rate_matrix()`, `lambda_rates()` and
+  `r0_rates()` use the weighted average (internal `surv_mean()`). Breeder
+  and non-breeder classes remain the way to carry breeding status between
+  years. The builders do not fill `surv_repro` yet.
+- **`project_rates(N, rates, years, index, cap, after, keep)`**: `rates` is
+  a table, a list by year, or a function of the year and the numbers that
+  returns a table or a list with `rates`, `index`, `cap`. `after` is a
+  user step each year (dispersal, harvest). Kept by default: class totals by
+  year, events by year, final numbers; `keep = "all"` or a function for
+  more. Result has class `mpm_projection`.
+- **Dead classes.** A warning when animals are in a class with no survival
+  and no breeding in their rate set (an age class past that population's
+  maximum age).
+- **Checks.** Conservation with no births or deaths; means equal to the
+  matrix times the numbers and variances equal to theory (200,000
+  populations); the same distribution as the tortoise model's
+  `do.stoch.proj()` with and without a ceiling (means, variances and the
+  distribution of adults); ceilings never exceeded by arrivals; breeding-
+  dependent survival; rates by index, list and function. `do_unroll()` is
+  still bit-identical on the snapshot.
+- **Speed.** 327,017 populations, two classes, with a ceiling: 0.8 s a year
+  (the tortoise function: 0.25 s; MPM makes more draws because recruits come
+  in steps). 100,000 populations with 25 age classes: 1 s a year.
+
+Not built: good and bad years generated inside MPM, movement among
+populations, first-year survival as named steps, ceilings for unrolled
+models, a test inside the tortoise simulation itself (needs its rasters and
+dispersal).

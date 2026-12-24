@@ -41,6 +41,20 @@
 * New `prob_from_logits()` turns logits into the probabilities of moving to 
   each destination class, with one destination named as the reference.
 
+* New `project_year()` projects many populations one year from a rate 
+  table, with whole animals: each animal has one fate, breeders, births and 
+  first-year survivors are drawn in turn, and the events of the year are 
+  returned with the new numbers. An optional ceiling on a class holds 
+  arrivals back in the class they came from. `project_rates()` repeats it 
+  over many years, with rates that are fixed, listed by year, or rebuilt 
+  each year by a function of the year and the current numbers, which is how 
+  climate and density enter.
+
+* `rate_table()` gains `surv_repro`, the survival of animals that breed in 
+  the year, for models in which survival depends on breeding. 
+  `rate_matrix()`, `lambda_rates()` and `r0_rates()` use the average of the 
+  two survival rates.
+
 * `do_unroll()` is now built on the same internal code as `rates_unroll()`. 
   Its results are unchanged.
 
