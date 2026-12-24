@@ -142,21 +142,63 @@ unroll_ages <- function(fys,js,as,f,t){
     for(s in 1:ns){
       nomin = is.na(js$min[s])    # ramp starts at the previous stage's survival
       start = sum(d$mean[seq_len(s-1)])+1    # stage spans start <= age < start + mean duration
-      these = ages[ages>start-1e-9 & ages<start+d$mean[s]-1e-9]
-      if(!length(these)) next
-      r = ramp_at(js$mean[s], if(nomin) ss[s] else js$min[s], ss[s+2],
-                  these-start+nomin, d$mean[s]+nomin)
-      S[these,s] = r
-      S[ages<min(these),s] = r[1]
-      S[ages>max(these),s] = r[length(r)]
+      r = ramp_ages(js$mean[s], if(nomin) ss[s] else js$min[s], ss[s+2], start, d$mean[s], nomin, ages)
+      if(!is.null(r)) S[,s] = r
     }
   }
+  P = stage_shares(d$pmf,na)
 
+  sv = rowSums(S*P)    # survival by age
+  if(!sen) sv[na] = as$mean
+  if(ftab) f = if(nrow(f)>1) stats::approx(f$age,f$fec,ages,rule=2)$y else f$fec
+  list(surv=sv, mature=P[,ns+1], fec=rep_len(f,na), loop=!sen)
+}
+
+#' Survival by age along a ramp
+#'
+#' Internal helper. The ramp of a stage covers the whole ages
+#' `start <= age < start + md`; earlier and later ages take its end values.
+#'
+#' @param sm,sa,sz Mean survival over the ramp, survival at its start, and
+#'   the survival it heads toward.
+#' @param start,md First age of the stage and its mean duration.
+#' @param nomin Logical. The ramp starts from the previous stage's survival.
+#' @param ages The ages to evaluate.
+#'
+#' @return Survival at each of `ages`, or `NULL` if the ramp covers none.
+#'
+#' @keywords internal
+ramp_ages <- function(sm,sa,sz,start,md,nomin,ages){
+  these = ages[ages>start-1e-9 & ages<start+md-1e-9]
+  if(!length(these)) return(NULL)
+  r = ramp_at(sm,sa,sz,these-start+nomin,md+nomin)
+  out = numeric(length(ages))
+  out[these] = r
+  out[ages<min(these)] = r[1]
+  out[ages>max(these)] = r[length(r)]
+  out
+}
+
+#' Share of each age in each stage
+#'
+#' Internal helper. Convolves the duration distributions of the juvenile
+#' stages to give the fraction of each age class in each stage.
+#'
+#' @param pmf List of duration distributions, one per juvenile stage, each
+#'   with `dur` and `prob`.
+#' @param na Number of age classes.
+#'
+#' @return Matrix with one row per age and one column per stage (juvenile
+#'   stages, then adult).
+#'
+#' @keywords internal
+stage_shares <- function(pmf,na){
+  ns = length(pmf)
   P = matrix(0,na,ns+1)    # fraction in each stage (cols) by age (rows)
   ent = c(1,rep(0,na-1))    # P(enter this stage at age x)
   inst = rep(1,na)    # P(in this stage or a later one at age x)
   for(s in 1:ns){
-    td = d$pmf[[s]]
+    td = pmf[[s]]
     nxt = rep(0,na)
     for(a in which(ent>1e-15)){   # convolve entry age with stage duration
       x = a+td$dur; ok = x<=na
@@ -168,9 +210,5 @@ unroll_ages <- function(fys,js,as,f,t){
     inst = inst*(1-stay)
   }
   P[,ns+1] = inst
-
-  sv = rowSums(S*P)    # survival by age
-  if(!sen) sv[na] = as$mean
-  if(ftab) f = if(nrow(f)>1) stats::approx(f$age,f$fec,ages,rule=2)$y else f$fec
-  list(surv=sv, mature=P[,ns+1], fec=rep_len(f,na), loop=!sen)
+  P
 }

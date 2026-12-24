@@ -792,3 +792,42 @@ projection and the movement step must check for survivors arriving in a
 class whose survival is 0 in that rate set (growth into an unused class, or
 movement into a population where the class does not occur), and warn or
 stop.
+
+### Vectorised unrolled builder built (2026-12-23)
+
+`rates_unroll(x, fec_age = NULL)` in `R/rates_unroll.R`, exported (Kevin
+approved the name on 2026-12-23). Input as for `rates_aas()`, plus optional
+columns `js1_min`, ...; `dur1_min`, `dur1_max`, `dur1_sd`, ...; `old_age`,
+`max_age`. It feeds `rates_age()`.
+
+- Shares code with `do_unroll()`: `stage_shares()` and `ramp_ages()` were
+  moved out of `unroll_ages()` (output of `do_unroll()` still bit-identical
+  on the 4,000-scenario snapshot and the tortoise grid). Rows with the same
+  duration columns share one set of stage shares.
+- Each row equals `do_unroll()` to 1e-12: the tortoise grid (1,080 rows with
+  no maximum age and 1,080 with maximum age 120, each in one call), two
+  stages with non-integer durations, ramps, variable durations with and
+  without `sd`, senescence with differing maximum ages, fecundity by age.
+- One size for all rows. Without a maximum age shorter rows get extra adult
+  age classes; with one, classes past a row's own maximum age are empty
+  (survival 0, share mature 0).
+- Rows asking for an unattainable spread of durations give one warning with
+  a count and the first row.
+- Speed: 327,017 rows with no maximum age in 1.6 s (a `do_unroll()` loop
+  would take about 130 s); 50,000 rows with maximum age 120 in 0.9 s; 50,000
+  distinct rows with a ramp and variable durations in 5.8 s (one optimiser
+  call per distinct ramp).
+- `check_rate_table()` now sums probabilities with `rowSums(dims = 2)`; the
+  old `apply()` took 8 of 11 s on the large case.
+
+Limits to raise with Kevin:
+
+- A table cannot mix rows with and without a ramp, or with and without a
+  maximum age: the optional columns apply to every row, as the matching
+  arguments of `do_unroll()` do.
+- Size: 327,017 rows by 24 classes is 245 MB, because `surv`, `frac_repro`,
+  `fec` and `prob` are each stored in full. With maximum age 120 the same
+  rows would need about 1.2 GB.
+- Duration tables given directly (`dur`/`prob`) have no column form.
+
+Next: vectorised lambda and R0 for rate tables (names need approval).

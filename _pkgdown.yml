@@ -30,6 +30,7 @@ reference:
   contents:
   - rate_table
   - rates_aas
+  - rates_unroll
   - rates_from_matrix
   - rate_matrix
 - title: Building blocks

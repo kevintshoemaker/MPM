@@ -152,7 +152,7 @@ check_rate_table <- function(x,tol=1e-8){
   if(any(apply(to,1,function(r) anyDuplicated(r[!is.na(r)])>0))) stop("a class lists the same destination twice in 'to'")
   p = aperm(x$prob,c(2,3,1))    # class x destination x rate set
   if(any(p[rep(!used,dim(p)[3])]>0)) stop("'prob' must be 0 where 'to' is NA")
-  bad = abs(apply(x$prob,c(1,2),sum)-1)>tol
+  bad = abs(rowSums(x$prob,dims=2)-1)>tol
   if(any(bad)) stop("'prob' must sum to 1 over the destinations of each class",where(bad))
 
   b = x$born_into

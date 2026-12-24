@@ -17,6 +17,16 @@
   data frame of expected rates sets the fractions that move between stages, 
   so that yearly variation acts on survival and fecundity only.
 
+* New `rates_unroll()` is `do_unroll()` for many populations, years or 
+  replicates at once, with the same input table as `rates_aas()` plus 
+  optional columns for survival ramps, variable stage durations, senescence 
+  and a maximum age. Each row gives the same model as `do_unroll()`. All rate 
+  sets share one set of age classes, and fecundity by age is given as one 
+  shape that each row's fecundity multiplies.
+
+* `do_unroll()` is now built on the same internal code as `rates_unroll()`. 
+  Its results are unchanged.
+
 * Kevin Loope is now an author of the package.
 
 # MPM 0.3.0
