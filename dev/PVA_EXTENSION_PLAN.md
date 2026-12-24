@@ -869,3 +869,36 @@ exported (Kevin approved the names on 2026-12-23). One value per rate set.
   life expectancy for rate tables (names would follow the pattern
   `gen_time_rates()` and so on; not yet approved). A faster path for
   non-chain tables.
+
+### Next phase and the tortoise swap test (2026-12-24)
+
+Order agreed with Kevin on 2026-12-24: tortoise first, then trout.
+
+1. Tortoise test of the deterministic parts, input helpers, handoff note.
+2. Stochastic projection, demographic chance only, taking a rate table or a
+   function that returns one each year (the tortoise model computes rates for
+   the occupied cells of the year only, through a closure built once per
+   replicate; storing every cell for every year is not possible).
+3. What the trout model needs on top: survival that depends on breeding,
+   movement among named populations, first-year survival as named steps.
+
+**Swap test done.** `rates_aas()` in place of the tortoise model's
+`do_aas_exact_vec()`, one line changed in a copy of its closure: rates equal
+to 2.2e-16 over 30 replicate parameter draws x 20,000 cells, simulated counts
+from its `do.stoch.proj()` identical with the same seed, same speed (2.8 s
+against 3.1 s for 327,017 cells). Details and the adapter in
+`dev/HANDOFF_tortoise_pva.md`; script in `dev/tortoise_swap_test.R`.
+
+**Found while reading the tortoise code.**
+
+- Its yearly draw caps maturation at a ceiling on adult females (juveniles
+  that would mature with no room stay juvenile). The first projection needs
+  this for the tortoise test, so the maturation ceiling can no longer wait.
+  For a stage model it is a cap on one transition; the open question about
+  unrolled models stands.
+- It draws recruits in one Poisson step from fecundity times first-year
+  survival. MPM draws in steps, so the comparison with the tortoise simulator
+  is of distributions.
+- It passes age at maturity as the juvenile duration, where the demography
+  paper uses age at maturity minus 1. Raised in the handoff note as a
+  question for the tortoise project.
