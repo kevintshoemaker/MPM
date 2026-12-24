@@ -831,3 +831,41 @@ Limits to raise with Kevin:
 - Duration tables given directly (`dur`/`prob`) have no column form.
 
 Next: vectorised lambda and R0 for rate tables (names need approval).
+
+### Lambda and R0 for rate tables built (2026-12-23)
+
+`lambda_rates(x, tol, maxit)` and `r0_rates(x)` in `R/lambda_rates.R`,
+exported (Kevin approved the names on 2026-12-23). One value per rate set.
+
+- **Chains.** A table is a chain when newborns enter class 1 and survivors
+  of every class stay or move to the next class (internal `rate_chain()`).
+  That covers `rates_unroll()` and `rates_aas()` tables. With `P_j` the
+  probability of surviving and staying, `G_j` of surviving and moving on,
+  and `F_g` the fertility of class g, lambda solves
+  `sum_g F_g prod_{j<g} G_j / prod_{j<=g} (lambda - P_j) = 1` and R0 is the
+  left side at lambda = 1. All rate sets are solved together
+  (`lambda_chain()`, `r0_chain()`).
+- **Solver.** Newton steps in `v = log(lambda - p)`, `p` the largest `P_j`
+  up to the last class whose offspring count, started at or below the root
+  and kept inside a bracket (bisection if a step leaves it). With no
+  self-loops this is the iteration of `lambda_mpm()`. The shift by `p`
+  matters when lambda sits just above adult survival, as in the tortoise
+  model: 5 to 8 steps instead of 13.
+- **Other tables** (classes skipped or returned to, several newborn
+  classes) are solved one rate set at a time: lambda from `eigen()` of
+  `rate_matrix()`, R0 as `m' (I - U)^(-1) w` with `F = w m'`, which needs no
+  eigen-decomposition because the offspring of every class are shared among
+  newborn classes in the same way.
+- **Checks.** Equal to `lambda_mpm()` and `r0_mpm()` to 1e-12 on the
+  tortoise grid with and without maximum age 120, and on 60 rows with
+  ramps, variable durations, senescence and fecundity by age; equal to
+  `lambda_ref` to 1e-12 on 300 three-stage AAS rows; equal to `eigen()` for
+  AAS tables with a separate reference, a size-class table with skipping,
+  and a table with two newborn classes; the reference table of `CLAUDE.md`.
+- **Speed.** 327,017 unrolled rows (24 classes): lambda 7 s, R0 1.6 s. The
+  same rows as AAS: 1 s. 50,000 rows with maximum age 120: lambda 5 s, R0
+  1.2 s. Tables that are not chains: about 0.3 ms per rate set.
+- **Not done.** Generation time, stable structure, reproductive value and
+  life expectancy for rate tables (names would follow the pattern
+  `gen_time_rates()` and so on; not yet approved). A faster path for
+  non-chain tables.

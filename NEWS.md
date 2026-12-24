@@ -24,6 +24,13 @@
   sets share one set of age classes, and fecundity by age is given as one 
   shape that each row's fecundity multiplies.
 
+* New `lambda_rates()` and `r0_rates()` give the growth rate and lifetime 
+  replacement of every rate set in a rate table. Tables from `rates_unroll()` 
+  and `rates_aas()` are solved all at once without an eigen-decomposition; 
+  for `rates_unroll()` the results equal `lambda_mpm()` and `r0_mpm()`. Other 
+  tables, such as size classes that can be skipped, are solved one rate set 
+  at a time.
+
 * `do_unroll()` is now built on the same internal code as `rates_unroll()`. 
   Its results are unchanged.
 

@@ -33,6 +33,8 @@ reference:
   - rates_unroll
   - rates_from_matrix
   - rate_matrix
+  - lambda_rates
+  - r0_rates
 - title: Building blocks
   contents:
   - vari_dur
