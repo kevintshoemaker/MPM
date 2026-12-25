@@ -1,0 +1,390 @@
+---
+title: "Rate tables and simulating populations"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Rate tables and simulating populations}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 4)
+```
+
+A projection matrix answers questions about growth rate. A population
+viability analysis asks different ones: how many animals, how likely is
+extinction, what happens in a run of bad years. Those need whole animals
+followed through time, for many populations and many replicates.
+
+This vignette covers the tools in MPM for that work. They are in the
+development version and may still change.
+
+```{r setup}
+library(MPM)
+```
+
+## Three steps
+
+The tools are arranged as three steps, and each can be used without the
+others.
+
+1. **From conditions to vital rates.** Survival, fecundity and age at
+   maturity for each population and year, as plain numbers or as functions
+   of covariates: `vital_rates()`.
+2. **From vital rates to a rate table.** The builders `rates_unroll()` and
+   `rates_aas()`, or `rate_table()` for a model written by hand.
+3. **From a rate table to numbers of animals.** `project_year()` for one
+   year, `project_rates()` for many, and `move_year()` for movement among
+   populations.
+
+A **rate table** holds the same model as a projection matrix, with survival,
+transitions and reproduction kept apart. A matrix adds them together, and
+they cannot be recovered from it. A simulation needs them separately: each
+animal lives or dies once, births are counts, and a bad year lowers survival
+or fecundity, not a matrix entry.
+
+## From vital rates to a rate table
+
+The builders take a data frame with one row per **rate set** and fixed
+column names: `fys` (first-year survival), `js1`, `js2`, ... (survival in
+each juvenile stage), `as` (adult survival), `f` (fecundity) and `dur1`,
+`dur2`, ... (years in each juvenile stage). A rate set can stand for a
+population, a year, a replicate, or any combination.
+
+Here are three populations of the reptile from the first vignette, which
+differ in juvenile survival and age at maturity.
+
+```{r}
+x <- data.frame(fys = 0.45, js1 = c(0.70, 0.75, 0.80), as = 0.96, f = 1.5,
+                dur1 = c(10, 9, 8))
+rt <- rates_unroll(x)
+rt
+```
+
+`rates_unroll()` gives one class per year of age, as `do_unroll()` does, and
+each row is the same model as `do_unroll()` would build. `rates_aas()` gives
+the stage-structured model of `do_aas()` from the same input.
+
+```{r}
+lambda_rates(rt)
+r0_rates(rt)
+lambda_rates(rates_aas(x))
+```
+
+`rate_matrix()` returns the projection matrix of one rate set, or its two
+parts.
+
+```{r}
+A <- rate_matrix(rt, 2)
+dim(A)
+lambda_mpm(A)
+lambda_mpm(mpm(0.45, 0.75, 0.96, 1.5, dur = 9))
+```
+
+The optional columns of `rates_unroll()` switch on survival ramps
+(`js1_min`), variable stage durations (`dur1_min`, `dur1_max`, `dur1_sd`)
+and senescence (`old_age`, `max_age`); see its help page.
+
+### Rates that depend on covariates
+
+`vital_rates()` assembles the data frame. Each rate is a number, a vector
+with one value per rate set, a formula in the covariates, or a function of
+them. Without `data` it returns a function, to be called whenever the
+covariates change.
+
+```{r}
+model <- vital_rates(fys = 0.45, js = 0.75, as = 0.96,
+                     f = ~ 2 * plogis(2 - 0.4 * (temp - 20)),
+                     dur = ~ pmax(6, pmin(12, round(24 - 0.7 * temp))))
+sites <- data.frame(temp = c(18, 21, 24))
+model(sites)
+lambda_rates(rates_unroll(model(sites)))
+```
+
+The coefficients would normally come from a fitted model. MPM does not fit
+them; it takes the rates they predict.
+
+### A model written by hand
+
+`rate_table()` holds any model with classes: sizes, stages that can be
+skipped, two sexes. Each class has a survival, a list of classes its
+survivors can be in next year (`to`) and the probability of each (`prob`).
+
+This one has three size classes. A small survivor stays small, grows one
+class or grows two.
+
+```{r}
+to <- rbind(c(1, 2, 3), c(2, 3, NA), c(3, NA, NA))
+prob <- rbind(c(0.5, 0.4, 0.1), c(0.6, 0.4, 0), c(1, 0, 0))
+size <- rate_table(surv = c(0.3, 0.6, 0.8), to = to, prob = prob,
+                   frac_repro = c(0, 0.5, 1), fec = c(0, 20, 60), fys = 0.02,
+                   classes = c("small", "medium", "large"))
+rate_matrix(size, parts = TRUE)
+lambda_rates(size)
+```
+
+`frac_repro` is the share of a class that breeds and `fec` the offspring of
+each breeder, before first-year survival. The census is just before
+breeding, so the young are first counted at age 1.
+
+If growth probabilities come from a model on the logit scale,
+`prob_from_logits()` converts them, with the reference destination named
+explicitly.
+
+```{r}
+temp <- c(-1, 0, 1)
+prob_from_logits(cbind(grow1 = -0.5 + 0.8 * temp, grow2 = -2 + 1.2 * temp),
+                 ref = c(stay = 1))
+```
+
+A model that exists only as a matrix can be brought in with
+`rates_from_matrix()`, provided it is already split into a survival and
+transition part `U` and a reproduction part `F`. A matrix with the two added
+together is refused, because the split cannot be recovered.
+
+## One year
+
+`project_year()` takes the numbers in each class, one row per population,
+and returns the numbers a year later. Every animal has one fate. Breeders
+are drawn first, then births, then the young that survive their first year.
+
+```{r}
+rt1 <- rates_aas(data.frame(fys = 0.45, js1 = 0.75, as = 0.96, f = 1.5,
+                            dur1 = 9))
+N <- cbind(juv1 = rep(20, 1000), adult = rep(10, 1000))
+set.seed(1)
+y <- project_year(N, rt1)
+head(y$N, 3)
+colMeans(y$N)
+drop(rate_matrix(rt1) %*% c(20, 10))
+```
+
+The thousand populations start alike and end the year differently, with the
+matrix giving their average. The result also holds the year's events for
+each population.
+
+```{r}
+sapply(y[c("breeders", "births", "deaths")], mean)
+```
+
+Only chance among individual animals is included (demographic
+stochasticity). Variation between years comes from the rates, as shown
+below.
+
+If the populations have different rates, give a rate table with one rate set
+per population, or use `index` to say which rate set each population uses.
+
+## Many years
+
+`project_rates()` repeats the yearly step and keeps the totals over
+populations and the events of each year.
+
+```{r}
+N0 <- cbind(juv1 = rep(8, 500), adult = rep(4, 500))
+set.seed(1)
+out <- project_rates(N0, rt1, years = 50)
+out
+tail(out$events, 3)
+```
+
+The 500 rows can be 500 populations or 500 replicates of one small
+population; the calculation is the same.
+
+`keep` chooses what else is stored: `"all"` for every population in every
+year, or a function of the year and the numbers. Here it stores the share of
+populations that have died out.
+
+```{r}
+gone <- function(year, N) mean(rowSums(N) == 0)
+set.seed(1)
+out <- project_rates(N0, rt1, years = 50, keep = gone)
+const <- unlist(out$kept)
+plot(0:50, const, type = "l", xlab = "Year",
+     ylab = "Share of populations extinct")
+```
+
+### Good and bad years
+
+Variation between years acts on the vital rates. Give `rates` as a function
+of the year and the current numbers, and build that year's rate table inside
+it. Here survival and fecundity rise and fall together, and each row has
+its own sequence of years, so the rows are replicates. The sizes of the
+effects are invented.
+
+```{r}
+base <- data.frame(fys = 0.45, js1 = 0.75, as = 0.96, f = 1.5, dur1 = 9)
+yearly <- function(year, N) {
+  z <- rnorm(nrow(N))
+  x <- data.frame(fys = 0.45, js1 = plogis(qlogis(0.75) + 0.8 * z),
+                  as = plogis(qlogis(0.96) + 0.8 * z), f = 1.5 * exp(0.4 * z),
+                  dur1 = 9)
+  rates_aas(x, ref = base)
+}
+set.seed(2)
+vary <- project_rates(N0, yearly, years = 50, keep = gone)
+plot(0:50, unlist(vary$kept), type = "l", xlab = "Year",
+     ylab = "Share of populations extinct")
+lines(0:50, const, lty = 2)
+legend("topleft", c("good and bad years", "constant rates"), lty = 1:2,
+       bty = "n")
+```
+
+More populations die out when years vary. Part of the difference here is
+that variation on the logit scale lowers average adult survival a little.
+
+For populations that share the same years, draw one value of `z` and return
+a single rate set, which every row then uses.
+
+`ref = base` matters for the stage-structured model. The share of juveniles
+that mature each year depends on the age mix within the stage, which
+`rates_aas()` works out from the rates in `ref`. With `ref` fixed, a bad
+year lowers survival and fecundity and leaves that age mix alone. With an
+age-based model from `rates_unroll()` the question does not arise.
+
+### Density dependence
+
+The same function receives the current numbers, so rates can depend on
+them. Here fecundity falls as the adults of a population approach 40.
+
+```{r}
+dd_model <- vital_rates(fys = 0.45, js = 0.75, as = 0.96,
+                        f = ~ 4 * pmax(0, 1 - adults / 40), dur = 9)
+dd <- function(year, N) rates_aas(dd_model(data.frame(adults = N[, "adult"])))
+N2 <- cbind(juv1 = rep(20, 500), adult = rep(10, 500))
+set.seed(3)
+out_dd <- project_rates(N2, dd, years = 80)
+plot(0:80, out_dd$totals[, "adult"] / 500, type = "l", xlab = "Year",
+     ylab = "Mean adults per population")
+```
+
+## Ceilings
+
+A ceiling limits numbers directly, for example where breeding sites or
+territories are limited. There are two kinds.
+
+**A ceiling on a class**, for stage models. Animals that would enter the
+class when it is full stay in the class they came from, and may enter in a
+later year.
+
+```{r}
+set.seed(4)
+capped <- project_rates(N2, rt1, years = 30,
+                        cap = list(class = "adult", n = 12), keep = "all")
+max(capped$kept[, "adult", ])
+```
+
+**A ceiling on breeders**, for any model, age-based ones included. When more
+animals are ready to breed than there are places, the places are shared at
+random and the rest do not breed that year.
+
+```{r}
+N1 <- matrix(0, 500, ncol(rt$surv), dimnames = list(NULL, rt$classes$name))
+N1[, 1:9] <- 4; N1[, 10] <- 15
+set.seed(5)
+y <- project_year(N1, rt[2], cap = list(breeders = TRUE, n = 12))
+range(rowSums(y$breeders))
+mean(y$blocked)
+```
+
+What happens to an animal that is old enough to breed and has no place is a
+biological question, and `rates_unroll()` offers two answers.
+
+- By default it survives like every other animal of its age.
+- With `by_breeding = TRUE` it survives at the juvenile rate, and only the
+  animals that breed survive at the adult rate.
+
+```{r}
+rt_b <- rates_unroll(x[2, ], by_breeding = TRUE)
+all.equal(lambda_rates(rt_b), lambda_rates(rt[2]))
+```
+
+The matrix and the growth rate are the same either way. The difference shows
+only when a ceiling holds animals back, and which answer is right depends on
+the species.
+
+More generally, a rate table may give a separate survival for the animals of
+a class that breed in the year (`surv_repro` in `rate_table()`), for a cost
+of breeding.
+
+## First-year survival in steps
+
+First-year survival can be given as named steps, for example from egg to
+hatching and from hatching to age 1. The matrix uses their product. The
+simulation draws each step and reports the young alive after it, which is
+useful when a step depends on its own covariates or is compared with field
+counts.
+
+```{r}
+size2 <- rate_table(surv = c(0.3, 0.6, 0.8), to = to, prob = prob,
+                    frac_repro = c(0, 0.5, 1), fec = c(0, 20, 60),
+                    fys_steps = c(hatch = 0.2, age1 = 0.1),
+                    classes = c("small", "medium", "large"))
+all.equal(lambda_rates(size2), lambda_rates(size))
+set.seed(6)
+y <- project_year(c(small = 200, medium = 60, large = 30), size2)
+y$births
+y$steps
+```
+
+## Movement among populations
+
+`move_year()` moves whole animals among a few named populations. Each
+animal stays, moves to one other population, or leaves. Routes are rows of
+a data frame; `to = NA` is a route out.
+
+```{r}
+N <- rbind(lake = c(small = 0, medium = 150, large = 80),
+           creek = c(small = 400, medium = 60, large = 5))
+routes <- data.frame(from = "creek", to = c("lake", NA),
+                     class = c("medium", "small"), prob = c(0.5, 0.05))
+set.seed(7)
+m <- move_year(N, routes)
+m$N
+m$lost
+```
+
+In a projection, movement goes in the `after` step, which runs once a year
+after survival and reproduction. If the function takes a third argument it
+receives that year's `project_year()` result, so the year's recruits can be
+moved separately from older animals.
+
+The example is a lake and a creek. Fish breed in both, the young of lake
+fish are born in the creek, and half the medium fish in the creek move down
+to the lake each year. The lake and the creek have different rates.
+
+```{r}
+both <- rate_table(surv = rbind(c(0.3, 0.6, 0.8), c(0.4, 0.5, 0.6)),
+                   to = to, prob = prob,
+                   frac_repro = c(0, 0.5, 1),
+                   fec = rbind(c(0, 20, 60), c(0, 10, 20)),
+                   fys_steps = c(hatch = 0.55, age1 = 0.1),
+                   classes = c("small", "medium", "large"))
+place <- data.frame(from = "lake", to = "creek", prob = 1)
+down <- data.frame(from = "creek", to = "lake", class = "medium", prob = 0.5)
+after <- function(year, N, y) {
+  rec <- N * 0
+  rec[, colnames(y$recruits)] <- y$recruits
+  move_year(N - rec, down)$N + move_year(rec, place)$N
+}
+set.seed(8)
+sim <- project_rates(N, both, years = 25, after = after, keep = "all")
+matplot(0:25, t(apply(sim$kept, c(1, 3), sum)), type = "l", lty = 1:2,
+        col = 1, xlab = "Year", ylab = "Fish")
+legend("right", rownames(N), lty = 1:2, bty = "n")
+```
+
+This is one replicate. For many, stack the replicates as further rows of
+`N` with an `index`, or repeat the call.
+
+`move_year()` is meant for tens of populations. It is not suited to a grid
+of thousands of cells.
+
+## What is not here yet
+
+- Variation between years is supplied by the user, as in the example above.
+  Tools that generate it are planned.
+- Generation time, stable structure and similar results are available for
+  matrices from `do_unroll()` (see the first vignette) and not yet for rate
+  tables directly; use `rate_matrix()` to get the matrix.
+- Models counted just after breeding (post-breeding census) are not
+  supported.

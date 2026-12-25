@@ -1162,3 +1162,19 @@ Kevin approved the names `move_year()` and `fys_steps` and the design on
 - **Not built**: a check for animals moved into a population where their
   class has no survival (the projection's warning catches them the next
   year); steps that differ among newborn classes.
+
+## Vignette for rate tables and projection (2026-12-24)
+
+`vignettes/rate-tables.Rmd`, written while the trout simulator is being
+updated in its own thread (Kevin, 2026-12-24: the trout smoke test waits
+until he says the simulator is ready). All examples are made up.
+
+- Covers the three steps, the builders, `vital_rates()` with covariates, a
+  hand-built size model, `project_year()`, `project_rates()` with yearly
+  variation and density dependence through a rates function, both ceilings
+  (the two survival options presented as alternatives), first-year steps,
+  and `move_year()` in the `after` step with a lake and a creek.
+- The sections on first-year steps and movement come last, because those
+  interfaces may change once tried in the trout simulator.
+- To revise when built: generated environmental variation, life-history
+  outputs for rate tables.

@@ -1,5 +1,10 @@
 # MPM (development version)
 
+* New vignette, "Rate tables and simulating populations"
+  (`vignette("rate-tables")`): from vital rates to a rate table, projection
+  with good and bad years, density dependence, ceilings, first-year steps
+  and movement among populations.
+
 * New `rate_table()` holds the vital rates of many populations, years or 
   replicates at once, with survival and transitions kept apart from 
   reproduction. It holds any stage-, size- or age-structured model: each 
