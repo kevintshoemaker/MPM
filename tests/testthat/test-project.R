@@ -303,3 +303,20 @@ test_that("breeders that leave no young of their own (males) still pay the survi
   z = project_year(N,x,cap=list(breeders=TRUE,n=10))
   expect_true(all(z$breeders[,1]<=10)); expect_true(near(z$breeders[,2],30))
 })
+
+test_that("survivors are returned by class of origin and destination", {
+  to = rbind(c(1,2,3),c(2,3,NA),c(3,NA,NA))
+  rt = rate_table(surv=c(0.4,0.6,0.8),to=to,prob=rbind(c(0.5,0.3,0.2),c(0.6,0.4,0),c(1,0,0)),frac_repro=c(0,0.5,1),fec=c(0,5,9),fys=0.1)
+  set.seed(31); P = 2e4; N = matrix(c(200,100,50),P,3,byrow=TRUE)
+  y = project_year(N,rt)
+  expect_equal(dim(y$survivors),c(P,3L,3L))
+  expect_equal(unname(apply(y$survivors,1:2,sum)),unname(N-y$deaths))
+  arr = N*0
+  for(c in 1:3) for(d in which(!is.na(to[c,]))) arr[,to[c,d]] = arr[,to[c,d]] + y$survivors[,c,d]
+  arr[,1] = arr[,1] + y$recruits[,1]
+  expect_equal(unname(y$N),arr)
+  expect_true(abs(mean(y$survivors[,1,3])-200*0.4*0.2) < 5*sd(y$survivors[,1,3])/sqrt(P))
+  expect_equal(sum(y$survivors[,2,3]),0); expect_equal(sum(y$survivors[,3,2:3]),0)
+  v = project_year(c(200,100,50),rt)
+  expect_equal(dim(v$survivors),c(1L,3L,3L))
+})

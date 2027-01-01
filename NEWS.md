@@ -1,5 +1,9 @@
 # MPM (development version)
 
+* `project_year()` also returns `survivors`: the survivors of each class by
+  the destination drawn for them, for rules that act on animals entering a
+  class in the year.
+
 * New vignette, "Rate tables and simulating populations"
   (`vignette("rate-tables")`): from vital rates to a rate table, projection
   with good and bad years, density dependence, ceilings, first-year steps

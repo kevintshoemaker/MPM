@@ -27,7 +27,11 @@ class) and \code{blocked} (per population: arrivals, or would-be breeders,
 held back by the ceiling). With a ceiling on breeders, \code{breeders} holds
 those that bred. If the rate table has \code{fys_steps}, \code{steps} holds the
 young alive after each step (population by step); otherwise it is
-\code{NULL}.
+\code{NULL}. \code{survivors} holds the survivors of each class by the destination
+drawn for them: an array of population by class by destination, laid
+out like \code{to} in the rate table, so \code{survivors[, c, d]} went from class
+\code{c} to class \code{to[c, d]}. With a ceiling on a class, \code{blocked} of them
+stayed in their class of origin instead.
 }
 \description{
 Takes the numbers in each class of many populations and a rate table, and

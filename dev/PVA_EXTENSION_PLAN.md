@@ -1178,3 +1178,65 @@ until he says the simulator is ready). All examples are made up.
   interfaces may change once tried in the trout simulator.
 - To revise when built: generated environmental variation, life-history
   outputs for rate tables.
+
+## Trout simulator side by side with MPM (2026-12-31)
+
+Kevin, 2026-12-31: the trout simulator has mostly settled; run the
+side-by-side test. Script: `dev/trout_side_by_side.R`. It reads the trout
+project's code at `E:/GIT/LCT_PVA` (head `adef4f0`) and uses only the
+made-up inputs of its `tests/testthat/helper-synthetic.R`. No Summit Lake
+data or estimates are read, and nothing is written to that folder.
+
+Three versions of the three-group stream model (`scen$stream3`) with
+crowding, a stream ceiling, the Beverton-Holt limit on new lake fish,
+harvest with a pause rule and a North Channel share:
+
+- **A** the simulator as it is.
+- **B** the simulator with `project_rates()`, `stream3_year()` and
+  `rates_to_matrix()` replaced by name with wrappers round `project_year()`
+  and `rate_matrix()`. Everything else is the simulator's own code. Full
+  scenario: random water years, forks dry one year in five.
+- **C** the model rebuilt with MPM: one rate table over 16 classes (8 lake,
+  8 stream), one rate set for the lake and one per reach, `project_rates()`
+  with a rates function (covariates, year effects, bad-rates switch,
+  crowding), and an `after` step with `move_year()`, the stream ceiling, the
+  entry limit and harvest. Compared with A on fixed water years.
+
+Results, 1,000 runs of 25 years, eight groups of fish by year (200
+comparisons of means each), repeated with a second set of seeds:
+
+| Comparison | Largest z | Share of z over 2 |
+|---|---|---|
+| A against A, other seeds | 3.05, 2.90 | 0.13, 0.04 |
+| A against B | 2.15, 3.87 | 0.01, 0.065 |
+| A against A, fixed water years | 4.06, 2.97 | 0.035, 0.065 |
+| A against C | 2.11, 2.57 | 0.01, 0.015 |
+
+Median ratio of standard deviations 0.99 to 1.01 in every group. The 3.87
+(forks, year 1) did not recur in two runs of 8,000 (z 0.92 and 1.46). B and
+C differ from A no more than A differs from itself.
+
+What the test showed about fitting the two together:
+
+- `lct_rates()` repeats a destination where a class cannot grow further;
+  a rate table lists each destination once. A few lines merge them
+  (`once()` in the script).
+- The limit on new lake fish needs the fish that grew out of the smallest
+  class. `project_year()` now returns `survivors` (population by class by
+  destination, laid out like `to`), added for this.
+- Stream fish leaving for the lake: their destination class is the lake's
+  smallest class, and `move_year()` moves that class to the lake. Fry of
+  lake spawners are born into the stream's fry class (first-year survival
+  in the lake rate set is hatching only) and placed in the reaches by
+  `move_year()`. No change to MPM was needed.
+- The trout project's own `project_rates()` masks MPM's when both are
+  loaded; the script calls `MPM::project_rates()`.
+- **Speed**: per run of 25 years, A 0.014 s, B 0.073 s; on fixed water
+  years A 0.010 s, C 0.032 s. MPM is three to five times slower here,
+  because each call handles one small population and builds and checks a
+  rate table. Running the replicates together as rows was not tried;
+  `move_year()` loops over populations, so it would need work first.
+- Not covered in C: dry reaches, Snow Creek as its own system, a limit that
+  varies between years. B covers dry reaches. Survival by breeding status
+  (`surv_repro`) was not used, to keep the same distribution as the
+  simulator, which averages the two.

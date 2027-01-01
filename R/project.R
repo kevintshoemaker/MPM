@@ -144,7 +144,11 @@ read_cap <- function(cap,x,P){
 #'   held back by the ceiling). With a ceiling on breeders, `breeders` holds
 #'   those that bred. If the rate table has `fys_steps`, `steps` holds the
 #'   young alive after each step (population by step); otherwise it is
-#'   `NULL`.
+#'   `NULL`. `survivors` holds the survivors of each class by the destination
+#'   drawn for them: an array of population by class by destination, laid
+#'   out like `to` in the rate table, so `survivors[, c, d]` went from class
+#'   `c` to class `to[c, d]`. With a ceiling on a class, `blocked` of them
+#'   stayed in their class of origin instead.
 #'
 #' @seealso [project_rates()], [move_year()], [rate_table()]
 #'
@@ -222,6 +226,7 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 
   # survival and destinations: one fate per animal
   new = dead = matrix(0,P,C); held = NULL; lost = 0
+  went = array(0,c(P,C,ncol(x$to)))
   for(c in which(colSums(N)>0)){
     s = if(is.null(x$surv_repro)) draw_binom(N[,c],pick(x$surv,c)) else
       draw_binom(br[,c],pick(x$surv_repro,c)) + draw_binom(N[,c]-br[,c],pick(x$surv,c))
@@ -232,7 +237,7 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
       p = if(is.null(idx)) x$prob[,c,d] else x$prob[idx,c,d]
       m = if(d==ds[length(ds)]) s else draw_binom(s,if(d==ds[1]) p else share_left(p,pl))
       s = s - m; pl = pl - p
-      j = x$to[c,d]
+      j = x$to[c,d]; went[,c,d] = m
       if(!is.null(cp) && !cp$breeders && j==cp$class && c!=j) held = cbind(held,m) else new[,j] = new[,j] + m
     }
   }
@@ -256,9 +261,10 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
   for(k in seq_len(K)) new[,x$born_into[k]] = new[,x$born_into[k]] + rec[,k]
 
   dimnames(new) = dimnames(br) = dimnames(dead) = list(rownames(N),nm)
+  dimnames(went) = list(rownames(N),nm,NULL)
   colnames(rec) = nm[x$born_into]
   if(vec) new = new[1,]
-  list(N=new,breeders=br,births=births,recruits=rec,deaths=dead,blocked=blocked,steps=steps)
+  list(N=new,breeders=br,births=births,recruits=rec,deaths=dead,blocked=blocked,steps=steps,survivors=went)
 }
 
 #' Project populations over many years
