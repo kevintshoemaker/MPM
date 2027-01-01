@@ -256,7 +256,7 @@ test_that("a ceiling on breeders, with either survival for those held back", {
   to = rbind(c(1,2),c(2,NA)); st = rate_table(surv=c(0.9,0.9),to=to,prob=rbind(c(0.5,0.5),c(1,0)),frac_repro=c(0.5,1),fec=1,fys=0.5)
   s = project_year(matrix(c(40,30),P,2,byrow=TRUE),st,cap=list(breeders=TRUE,n=20))
   expect_true(all(rowSums(s$breeders)<=20)); expect_true(near(s$breeders[,1],sum(dbinom(0:40,40,0.5)*20*(0:40)/(0:40+30))))
-  expect_error(project_year(N,one,cap=list(breeders=TRUE,class="age5",n=3)),"either one 'class' or")
+  expect_error(project_year(N,one,cap=list(breeders=TRUE,class="age5",n=3)),"one of")
   expect_error(project_year(N,one,cap=3),"must be a list")
 })
 
@@ -319,4 +319,55 @@ test_that("survivors are returned by class of origin and destination", {
   expect_equal(sum(y$survivors[,2,3]),0); expect_equal(sum(y$survivors[,3,2:3]),0)
   v = project_year(c(200,100,50),rt)
   expect_equal(dim(v$survivors),c(1L,3L,3L))
+})
+
+test_that("a ceiling on the total removes animals at random", {
+  rt = rates_aas(data.frame(fys=0.45,js1=0.75,as=0.96,f=1.5,dur1=9))
+  N = cbind(juv1=rep(60,4000),adult=rep(40,4000))
+  set.seed(31); y = project_year(N,rt,cap=list(total=TRUE,n=50))
+  set.seed(31); y0 = project_year(N,rt)
+  expect_true(all(rowSums(y$N)==pmin(50,rowSums(y0$N))))
+  expect_identical(y$N+y$removed,y0$N)
+  expect_identical(y$deaths,y0$deaths); expect_identical(y$recruits,y0$recruits)
+  expect_null(y0$removed)
+  # every animal equally likely: each class loses in proportion
+  expect_equal(unname(colSums(y$removed)/colSums(y0$N)),rep(sum(y$removed)/sum(y0$N),2),tolerance=0.01)
+  # a ceiling that does not bind, and one per population
+  expect_identical(project_year(N[1:3,],rt,cap=list(total=TRUE,n=Inf))$removed,matrix(0,3,2,dimnames=list(NULL,c("juv1","adult"))))
+  set.seed(32); v = project_year(N[1:4,],rt,cap=list(total=TRUE,n=c(10,20,0,NA)))
+  expect_identical(rowSums(v$N),c(10,20,0,0))
+  # some classes only
+  set.seed(33); a = project_year(N,rt,cap=list(total=TRUE,n=30,classes="adult"))
+  expect_true(max(a$N[,"adult"])<=30); expect_true(all(a$removed[,"juv1"]==0))
+  # one population as a vector
+  set.seed(34); one = project_year(c(60,40),rt,cap=list(total=TRUE,n=25))
+  expect_equal(sum(one$N),25)
+  # unrolled models
+  ru = rates_unroll(data.frame(fys=0.45,js1=0.75,as=0.96,f=1.5,dur1=4))
+  Nu = matrix(20,200,5)
+  set.seed(35); yu = project_year(Nu,ru,cap=list(total=TRUE,n=40))
+  expect_true(all(rowSums(yu$N)==40))
+  expect_error(project_year(N,rt,cap=list(total=TRUE,breeders=TRUE,n=5)),"one of")
+  expect_error(project_year(N,rt,cap=list(total=TRUE,class="adult",n=5)),"one of")
+  expect_error(project_year(N,rt,cap=list(breeders=TRUE,classes="adult",n=5)),"goes with")
+  expect_error(project_year(N,rt,cap=list(total=TRUE,n=5,classes="old")),"must name classes")
+})
+
+test_that("a growing population levels off under a ceiling on the total", {
+  rt = rates_aas(data.frame(fys=0.45,js1=0.75,as=0.96,f=3,dur1=3))
+  expect_gt(lambda_rates(rt),1.1)
+  N0 = cbind(juv1=rep(10,200),adult=rep(10,200))
+  set.seed(36)
+  out = project_rates(N0,rt,years=40,cap=list(total=TRUE,n=100),keep=function(year,N) range(rowSums(N)))
+  expect_true(all(vapply(out$kept,max,0)<=100))
+  expect_equal(out$kept[[41]],c(100,100))
+  expect_identical(colnames(out$events),c("breeders","births","recruits","deaths","blocked","removed"))
+  expect_gt(out$events[40,"removed"],0)
+  expect_equal(out$events[1,"removed"],0)
+  # with first-year steps the columns keep their places
+  rs = rate_table(surv=0.8,to=matrix(1,1,1),prob=matrix(1,1,1),fec=2,fys_steps=c(hatch=0.6,fry=0.5))
+  set.seed(37); o2 = project_rates(matrix(20,50,1),rs,years=10,cap=list(total=TRUE,n=30))
+  expect_identical(colnames(o2$events),c("breeders","births","recruits","deaths","blocked","hatch","fry","removed"))
+  expect_true(all(o2$events[,"fry"]==o2$events[,"recruits"]))
+  expect_true(all(o2$N<=30))
 })

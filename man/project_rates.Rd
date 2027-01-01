@@ -37,7 +37,7 @@ end; \code{totals}, the number in each class summed over populations, one
 row per year from year 0; \code{events}, the breeders, births, recruits,
 deaths and blocked arrivals of each year, summed over populations
 (with \code{fys_steps} in the rate table, also the young alive after each
-step); and
+step; with a ceiling on the total, also the animals \code{removed}); and
 \code{kept}: with \code{keep = "all"} an array of populations by classes by
 years, with a function a list of its results.
 }

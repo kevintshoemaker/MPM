@@ -16,8 +16,9 @@ column per class, or a vector for one population. Whole numbers.}
 \item{index}{Optional integer vector: the rate set of each population.}
 
 \item{cap}{Optional ceiling: a list with \code{n} (one value, or one per
-population; \code{NA} is taken as 0, \code{Inf} as no limit) and either \code{class}
-(name or number of the class to limit) or \code{breeders = TRUE}.}
+population; \code{NA} is taken as 0, \code{Inf} as no limit) and one of \code{class}
+(name or number of the class to limit), \code{breeders = TRUE} or
+\code{total = TRUE} (with, optionally, \code{classes}).}
 }
 \value{
 A list with \code{N}, next year's numbers in the same shape as the
@@ -31,7 +32,9 @@ young alive after each step (population by step); otherwise it is
 drawn for them: an array of population by class by destination, laid
 out like \code{to} in the rate table, so \code{survivors[, c, d]} went from class
 \code{c} to class \code{to[c, d]}. With a ceiling on a class, \code{blocked} of them
-stayed in their class of origin instead.
+stayed in their class of origin instead. With a ceiling on the total,
+\code{removed} holds the animals taken out (population by class); otherwise
+it is \code{NULL}.
 }
 \description{
 Takes the numbers in each class of many populations and a rate table, and
@@ -49,8 +52,9 @@ survive their first year are a binomial draw on \code{fys}.
 or arrives in one of the destination classes of its class. With
 \code{surv_repro} in the rate table, breeders and non-breeders survive at
 their own rates.
-\item \strong{Ceiling}, if \code{cap} is given.
+\item \strong{Ceiling} on a class or on breeders, if \code{cap} asks for one.
 \item Next year's numbers are the arrivals plus the first-year survivors.
+\item \strong{Ceiling on the total}, if \code{cap} asks for one.
 }
 
 With every animal breeding (\code{frac_repro = 1}), births followed by
@@ -83,6 +87,15 @@ The ceiling counts breeders of classes with fecundity above zero; classes
 that breed without leaving young of their own in the table (males, in a
 model of both sexes) are not limited by it.
 
+\strong{Ceiling on the total.} \code{cap = list(total = TRUE, n = )} limits the
+size of a population, and works for any model. Where next year's numbers
+are above \code{n}, the animals over the ceiling are removed, chosen at random
+with every animal equally likely, whatever its class and whether it was
+born this year or earlier. They are returned as \code{removed}, apart from
+\code{deaths}. \code{classes} in the list (names or numbers) counts and removes
+among those classes only. This is the ceiling to use when nothing else in
+the model limits growth.
+
 \strong{Which rates apply to which population.} With one rate set per
 population, in order, nothing more is needed. One rate set is used for
 all populations. Otherwise \code{index} gives the rate set of each population;
@@ -109,6 +122,11 @@ drop(rate_matrix(rt) \%*\% c(20, 10))   # the expected numbers
 capped <- project_year(N, rt, cap = list(class = "adult", n = 12))
 max(capped$N[, "adult"])
 mean(capped$blocked)
+
+# no more than 30 animals in a population
+full <- project_year(N, rt, cap = list(total = TRUE, n = 30))
+max(rowSums(full$N))
+colMeans(full$removed)
 
 }
 \seealso{

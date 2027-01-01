@@ -35,30 +35,40 @@ share_left <- function(p,left){
   q
 }
 
-#' Read a ceiling on a class
+#' Read a ceiling
 #'
 #' Internal helper. Checks the `cap` argument of [project_year()] against a
-#' rate table and returns the capped class, the ceiling of each population
-#' and the classes whose survivors can enter it.
+#' rate table and returns the ceiling of each population with, for a ceiling
+#' on a class, the class and the classes whose survivors can enter it, and
+#' for a ceiling on the total, the classes counted.
 #'
-#' @param cap List with `n` and either `class` or `breeders = TRUE`.
+#' @param cap List with `n` and one of `class`, `breeders = TRUE` or
+#'   `total = TRUE`.
 #' @param x A rate table.
 #' @param P Number of populations.
 #'
-#' @return `NULL` if `cap` is `NULL`; otherwise a list with `breeders`, `n`
-#'   and, for a ceiling on a class, `class` and `from`.
+#' @return `NULL` if `cap` is `NULL`; otherwise a list with `breeders`, `n`,
+#'   `class` and `from` (0 and none unless the ceiling is on a class) and,
+#'   for a ceiling on the total, `total`, the classes counted.
 #'
 #' @keywords internal
 read_cap <- function(cap,x,P){
   if(is.null(cap)) return(NULL)
-  if(!is.list(cap)) stop("'cap' must be a list with its ceiling 'n' and either one 'class' or 'breeders = TRUE'")
-  brd = isTRUE(cap$breeders)
-  if(!"n"%in%names(cap) || (brd && !is.null(cap$class)) || (!brd && length(cap$class)!=1))
-    stop("'cap' must be a list with its ceiling 'n' and either one 'class' or 'breeders = TRUE'")
+  msg = "'cap' must be a list with its ceiling 'n' and one of: one 'class', 'breeders = TRUE', 'total = TRUE'"
+  if(!is.list(cap)) stop(msg)
+  brd = isTRUE(cap$breeders); tot = isTRUE(cap$total)
+  if(!"n"%in%names(cap) || (brd && tot) || ((brd || tot) && !is.null(cap[["class"]])) || (!brd && !tot && length(cap[["class"]])!=1)) stop(msg)
+  if(!tot && !is.null(cap$classes)) stop("'cap': 'classes' goes with 'total = TRUE'")
   if(!(is.numeric(cap$n) || all(is.na(cap$n))) || !length(cap$n)%in%c(1,P)) stop("'cap': 'n' needs one value, or one per population")
   n = rep_len(cap$n,P); n[is.na(n)] = 0
   if(brd) return(list(breeders=TRUE,n=floor(n)))
-  j = if(is.character(cap$class)) match(cap$class,x$classes$name) else cap$class
+  if(tot){
+    k = cap$classes
+    k = if(is.null(k)) seq_len(ncol(x$surv)) else if(is.character(k)) match(k,x$classes$name) else k
+    if(!length(k) || anyNA(k) || any(k<1 | k>ncol(x$surv)) || anyDuplicated(k)) stop("'cap': 'classes' must name classes of the rate table, each once")
+    return(list(breeders=FALSE,n=floor(n),class=0L,from=integer(0),total=k))
+  }
+  j = if(is.character(cap[["class"]])) match(cap[["class"]],x$classes$name) else cap[["class"]]
   if(is.na(j) || j<1 || j>ncol(x$surv)) stop("'cap': no such class")
   from = setdiff(which(rowSums(x$to==j,na.rm=TRUE)>0),j)
   stuck = from[rowSums(x$to[from,,drop=FALSE]==from,na.rm=TRUE)==0]
@@ -83,8 +93,9 @@ read_cap <- function(cap,x,P){
 #'    or arrives in one of the destination classes of its class. With
 #'    `surv_repro` in the rate table, breeders and non-breeders survive at
 #'    their own rates.
-#' 3. **Ceiling**, if `cap` is given.
+#' 3. **Ceiling** on a class or on breeders, if `cap` asks for one.
 #' 4. Next year's numbers are the arrivals plus the first-year survivors.
+#' 5. **Ceiling on the total**, if `cap` asks for one.
 #'
 #' With every animal breeding (`frac_repro = 1`), births followed by
 #' first-year survival have the same distribution as one Poisson draw on
@@ -116,6 +127,15 @@ read_cap <- function(cap,x,P){
 #' that breed without leaving young of their own in the table (males, in a
 #' model of both sexes) are not limited by it.
 #'
+#' **Ceiling on the total.** `cap = list(total = TRUE, n = )` limits the
+#' size of a population, and works for any model. Where next year's numbers
+#' are above `n`, the animals over the ceiling are removed, chosen at random
+#' with every animal equally likely, whatever its class and whether it was
+#' born this year or earlier. They are returned as `removed`, apart from
+#' `deaths`. `classes` in the list (names or numbers) counts and removes
+#' among those classes only. This is the ceiling to use when nothing else in
+#' the model limits growth.
+#'
 #' **Which rates apply to which population.** With one rate set per
 #' population, in order, nothing more is needed. One rate set is used for
 #' all populations. Otherwise `index` gives the rate set of each population;
@@ -134,8 +154,9 @@ read_cap <- function(cap,x,P){
 #'   [rates_unroll()].
 #' @param index Optional integer vector: the rate set of each population.
 #' @param cap Optional ceiling: a list with `n` (one value, or one per
-#'   population; `NA` is taken as 0, `Inf` as no limit) and either `class`
-#'   (name or number of the class to limit) or `breeders = TRUE`.
+#'   population; `NA` is taken as 0, `Inf` as no limit) and one of `class`
+#'   (name or number of the class to limit), `breeders = TRUE` or
+#'   `total = TRUE` (with, optionally, `classes`).
 #'
 #' @return A list with `N`, next year's numbers in the same shape as the
 #'   input, and the events of the year: `breeders` and `deaths` (population
@@ -148,7 +169,9 @@ read_cap <- function(cap,x,P){
 #'   drawn for them: an array of population by class by destination, laid
 #'   out like `to` in the rate table, so `survivors[, c, d]` went from class
 #'   `c` to class `to[c, d]`. With a ceiling on a class, `blocked` of them
-#'   stayed in their class of origin instead.
+#'   stayed in their class of origin instead. With a ceiling on the total,
+#'   `removed` holds the animals taken out (population by class); otherwise
+#'   it is `NULL`.
 #'
 #' @seealso [project_rates()], [move_year()], [rate_table()]
 #'
@@ -166,6 +189,11 @@ read_cap <- function(cap,x,P){
 #' capped <- project_year(N, rt, cap = list(class = "adult", n = 12))
 #' max(capped$N[, "adult"])
 #' mean(capped$blocked)
+#'
+#' # no more than 30 animals in a population
+#' full <- project_year(N, rt, cap = list(total = TRUE, n = 30))
+#' max(rowSums(full$N))
+#' colMeans(full$removed)
 #'
 #' @export
 project_year <- function(N,rates,index=NULL,cap=NULL){
@@ -260,11 +288,24 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
   }
   for(k in seq_len(K)) new[,x$born_into[k]] = new[,x$born_into[k]] + rec[,k]
 
+  # ceiling on the total: animals over it are removed, every animal equally likely
+  gone = NULL
+  if(!is.null(cp$total)){
+    gone = matrix(0,P,C); k = cp$total
+    rest = rowSums(new[,k,drop=FALSE]); take = pmax(0,rest-cp$n)
+    if(any(take>0)) for(c in k){
+      rest = rest - new[,c]
+      a = if(c==k[length(k)]) take else stats::rhyper(P,new[,c],rest,take)
+      take = take - a; gone[,c] = a; new[,c] = new[,c] - a
+    }
+    dimnames(gone) = list(rownames(N),nm)
+  }
+
   dimnames(new) = dimnames(br) = dimnames(dead) = list(rownames(N),nm)
   dimnames(went) = list(rownames(N),nm,NULL)
   colnames(rec) = nm[x$born_into]
   if(vec) new = new[1,]
-  list(N=new,breeders=br,births=births,recruits=rec,deaths=dead,blocked=blocked,steps=steps,survivors=went)
+  list(N=new,breeders=br,births=births,recruits=rec,deaths=dead,blocked=blocked,steps=steps,survivors=went,removed=gone)
 }
 
 #' Project populations over many years
@@ -313,7 +354,7 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 #'   row per year from year 0; `events`, the breeders, births, recruits,
 #'   deaths and blocked arrivals of each year, summed over populations
 #'   (with `fys_steps` in the rate table, also the young alive after each
-#'   step); and
+#'   step; with a ceiling on the total, also the animals `removed`); and
 #'   `kept`: with `keep = "all"` an array of populations by classes by
 #'   years, with a function a list of its results.
 #'
@@ -357,6 +398,7 @@ project_rates <- function(N,rates,years,index=NULL,cap=NULL,after=NULL,keep="tot
     if(kf) kept[t+1] <<- list(keep(t,N)) else if(!is.null(kept)) kept[,,t+1] <<- N
   }
   store(0,N)
+  si = ri = NULL
   for(t in seq_len(years)){
     r = if(fixed) rates else if(is.function(rates)) rates(t,N) else rates[[t]]
     ix = index; cp = cap
@@ -369,9 +411,16 @@ project_rates <- function(N,rates,years,index=NULL,cap=NULL,after=NULL,keep="tot
     y = project_year(N,r,ix,cp)
     N = y$N
     if(t==1 && is.null(colnames(totals))) colnames(totals) = colnames(N)
-    if(t==1 && !is.null(y$steps)) events = cbind(events,matrix(0,years,ncol(y$steps),dimnames=list(NULL,colnames(y$steps))))
+    if(t==1 && !is.null(y$steps)){
+      events = cbind(events,matrix(0,years,ncol(y$steps),dimnames=list(NULL,colnames(y$steps))))
+      si = 5+seq_len(ncol(y$steps))
+    }
     events[t,1:5] = c(sum(y$breeders),sum(y$births),sum(y$recruits),sum(y$deaths),sum(y$blocked))
-    if(!is.null(y$steps) && ncol(events)==5+ncol(y$steps)) events[t,-(1:5)] = colSums(y$steps)
+    if(!is.null(y$steps) && length(si)==ncol(y$steps)) events[t,si] = colSums(y$steps)
+    if(!is.null(y$removed)){
+      if(is.null(ri)){ events = cbind(events,removed=0); ri = ncol(events) }
+      events[t,ri] = sum(y$removed)
+    }
     if(!is.null(after)){
       N = if(length(formals(after))>2) after(t,N,y) else after(t,N)
       if(!is.matrix(N) || nrow(N)!=P || ncol(N)!=C || anyNA(N) || any(N<0) || any(N!=floor(N))) stop("'after' must return whole numbers for the same populations and classes (year ",t,")")

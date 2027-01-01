@@ -2,24 +2,27 @@
 % Please edit documentation in R/project.R
 \name{read_cap}
 \alias{read_cap}
-\title{Read a ceiling on a class}
+\title{Read a ceiling}
 \usage{
 read_cap(cap, x, P)
 }
 \arguments{
-\item{cap}{List with \code{n} and either \code{class} or \code{breeders = TRUE}.}
+\item{cap}{List with \code{n} and one of \code{class}, \code{breeders = TRUE} or
+\code{total = TRUE}.}
 
 \item{x}{A rate table.}
 
 \item{P}{Number of populations.}
 }
 \value{
-\code{NULL} if \code{cap} is \code{NULL}; otherwise a list with \code{breeders}, \code{n}
-and, for a ceiling on a class, \code{class} and \code{from}.
+\code{NULL} if \code{cap} is \code{NULL}; otherwise a list with \code{breeders}, \code{n},
+\code{class} and \code{from} (0 and none unless the ceiling is on a class) and,
+for a ceiling on the total, \code{total}, the classes counted.
 }
 \description{
 Internal helper. Checks the \code{cap} argument of \code{\link[=project_year]{project_year()}} against a
-rate table and returns the capped class, the ceiling of each population
-and the classes whose survivors can enter it.
+rate table and returns the ceiling of each population with, for a ceiling
+on a class, the class and the classes whose survivors can enter it, and
+for a ceiling on the total, the classes counted.
 }
 \keyword{internal}
