@@ -1384,3 +1384,24 @@ with removal at random.
   uses `cap[["class"]]`.
 - Not built: correlated Latin hypercube (Iman and Conover), lasting effects
   of a catastrophe, the lattice field, analysis of sensitivity results.
+
+### Result summaries (2027-01-01)
+
+Kevin asked for the standard PVA outputs on 2027-01-01. Built as a
+`summary()` method, so no new function name was needed.
+
+- `project_rates(keep = "sizes")` stores population size by row and year
+  (a matrix; far smaller than `keep = "all"`). The default stays
+  `"totals"`.
+- `summary(out, threshold = 0, by, groups, classes, probs)` returns
+  `by_year` (year, runs, `below`, `ever`, mean, lower, median, upper),
+  `final` (its last year), `time` (first year at or below the threshold
+  per run, `NA` if never) and `threshold`. A run counts when its size is
+  `threshold` or less. `groups` adds the populations of a run before
+  summarising; `by` gives one summary per label (the `set` column of
+  `draw_effects()`); `classes` counts some classes and needs
+  `keep = "all"`.
+- Chosen without asking: "at or below" rather than "below" the threshold;
+  limits at 5% and 95%; the element names.
+- Not built: occupancy (share of a run's populations still present),
+  summaries by class, analysis of which parameters matter.

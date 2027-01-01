@@ -45,6 +45,7 @@ reference:
   contents:
   - project_year
   - project_rates
+  - summary.mpm_projection
   - move_year
 - title: Good and bad years
   desc: >

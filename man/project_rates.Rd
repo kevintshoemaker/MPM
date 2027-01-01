@@ -28,8 +28,8 @@ class, or a vector for one population.}
 a third argument, the year's result from \code{\link[=project_year]{project_year()}}; it returns
 numbers.}
 
-\item{keep}{\code{"totals"} (the default), \code{"all"}, or a function of the year
-and the numbers.}
+\item{keep}{\code{"totals"} (the default), \code{"sizes"}, \code{"all"}, or a function
+of the year and the numbers.}
 }
 \value{
 A list of class \code{"mpm_projection"} with \code{N}, the numbers at the
@@ -38,8 +38,9 @@ row per year from year 0; \code{events}, the breeders, births, recruits,
 deaths and blocked arrivals of each year, summed over populations
 (with \code{fys_steps} in the rate table, also the young alive after each
 step; with a ceiling on the total, also the animals \code{removed}); and
-\code{kept}: with \code{keep = "all"} an array of populations by classes by
-years, with a function a list of its results.
+\code{kept}: with \code{keep = "sizes"} a matrix of populations by years, with
+\code{keep = "all"} an array of populations by classes by years, with a
+function a list of its results.
 }
 \description{
 Repeats \code{\link[=project_year]{project_year()}}, with rates that may change from year to year
@@ -67,8 +68,11 @@ from \code{\link[=project_year]{project_year()}}, so that, for example, the year
 moved apart from older animals.
 
 Storing every population in every year can take a great deal of memory,
-so by default only totals are kept. \code{keep = "all"} also returns the full
-record. A function given as \code{keep} is called with the year (0 for the
+so by default only totals are kept. \code{keep = "sizes"} also stores the size
+of every population in every year (all classes together), which is what
+\code{summary()} needs for extinction risk; see
+\code{\link[=summary.mpm_projection]{summary.mpm_projection()}}. \code{keep = "all"} returns the full record by
+class. A function given as \code{keep} is called with the year (0 for the
 start) and the numbers, and what it returns is stored.
 }
 \examples{
@@ -91,5 +95,5 @@ unlist(out2$kept)   # share of populations extinct, by year
 
 }
 \seealso{
-\code{\link[=project_year]{project_year()}}, \code{\link[=vital_rates]{vital_rates()}}
+\code{\link[=project_year]{project_year()}}, \code{\link[=summary.mpm_projection]{summary.mpm_projection()}}, \code{\link[=vital_rates]{vital_rates()}}
 }

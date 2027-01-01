@@ -334,8 +334,11 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 #' moved apart from older animals.
 #'
 #' Storing every population in every year can take a great deal of memory,
-#' so by default only totals are kept. `keep = "all"` also returns the full
-#' record. A function given as `keep` is called with the year (0 for the
+#' so by default only totals are kept. `keep = "sizes"` also stores the size
+#' of every population in every year (all classes together), which is what
+#' `summary()` needs for extinction risk; see
+#' [summary.mpm_projection()]. `keep = "all"` returns the full record by
+#' class. A function given as `keep` is called with the year (0 for the
 #' start) and the numbers, and what it returns is stored.
 #'
 #' @param N Starting numbers: one row per population and one column per
@@ -346,8 +349,8 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 #' @param after Optional function of the year, the numbers and, if it takes
 #'   a third argument, the year's result from [project_year()]; it returns
 #'   numbers.
-#' @param keep `"totals"` (the default), `"all"`, or a function of the year
-#'   and the numbers.
+#' @param keep `"totals"` (the default), `"sizes"`, `"all"`, or a function
+#'   of the year and the numbers.
 #'
 #' @return A list of class `"mpm_projection"` with `N`, the numbers at the
 #'   end; `totals`, the number in each class summed over populations, one
@@ -355,10 +358,11 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 #'   deaths and blocked arrivals of each year, summed over populations
 #'   (with `fys_steps` in the rate table, also the young alive after each
 #'   step; with a ceiling on the total, also the animals `removed`); and
-#'   `kept`: with `keep = "all"` an array of populations by classes by
-#'   years, with a function a list of its results.
+#'   `kept`: with `keep = "sizes"` a matrix of populations by years, with
+#'   `keep = "all"` an array of populations by classes by years, with a
+#'   function a list of its results.
 #'
-#' @seealso [project_year()], [vital_rates()]
+#' @seealso [project_year()], [summary.mpm_projection()], [vital_rates()]
 #'
 #' @examples
 #' # 500 populations for 20 years at constant rates
@@ -388,14 +392,15 @@ project_rates <- function(N,rates,years,index=NULL,cap=NULL,after=NULL,keep="tot
     stop("'rates' must be a rate table, a list with one rate table per year, or a function of the year and the numbers")
   if(!is.null(after) && !is.function(after)) stop("'after' must be a function of the year and the numbers")
   kf = is.function(keep)
-  if(!kf && !(is.character(keep) && length(keep)==1 && keep%in%c("totals","all"))) stop("'keep' must be \"totals\", \"all\" or a function")
+  if(!kf && !(is.character(keep) && length(keep)==1 && keep%in%c("totals","sizes","all"))) stop("'keep' must be \"totals\", \"sizes\", \"all\" or a function")
   P = nrow(N); C = ncol(N)
   totals = matrix(0,years+1,C,dimnames=list(0:years,colnames(N)))
   events = matrix(0,years,5,dimnames=list(1:years,c("breeders","births","recruits","deaths","blocked")))
-  kept = if(kf) vector("list",years+1) else if(keep=="all") array(0,c(P,C,years+1),list(rownames(N),colnames(N),0:years)) else NULL
+  kept = if(kf) vector("list",years+1) else if(keep=="all") array(0,c(P,C,years+1),list(rownames(N),colnames(N),0:years)) else
+    if(keep=="sizes") matrix(0,P,years+1,dimnames=list(rownames(N),0:years)) else NULL
   store = function(t,N){
     totals[t+1,] <<- colSums(N)
-    if(kf) kept[t+1] <<- list(keep(t,N)) else if(!is.null(kept)) kept[,,t+1] <<- N
+    if(kf) kept[t+1] <<- list(keep(t,N)) else if(is.matrix(kept)) kept[,t+1] <<- rowSums(N) else if(!is.null(kept)) kept[,,t+1] <<- N
   }
   store(0,N)
   si = ri = NULL
@@ -437,5 +442,127 @@ print.mpm_projection <- function(x,...){
   cat("Projection of ",if(is.matrix(x$N)) nrow(x$N) else 1," population(s) over ",yrs," year(s)\n",sep="")
   cat("  total at the start: ",format(tot[1],big.mark=","),"; at the end: ",format(tot[yrs+1],big.mark=","),"\n",sep="")
   if(is.matrix(x$N)) cat("  populations with no animals at the end: ",sum(rowSums(x$N)==0),"\n",sep="")
+  invisible(x)
+}
+
+#' Extinction risk and population size from a projection
+#'
+#' Summarises the runs of [project_rates()]: for every year, the share of
+#' runs at or below a threshold, the share that have been there at any time
+#' so far, and the mean and spread of population size; and for every run,
+#' the year it first reached the threshold.
+#'
+#' @details
+#' The projection must have kept the size of every population in every
+#' year: `keep = "sizes"`, or `keep = "all"`.
+#'
+#' A run is **at or below the threshold** in a year when its size is
+#' `threshold` or less. With `threshold = 0` that is extinction; a higher
+#' value gives the risk of falling to a size thought too small to recover
+#' from (quasi-extinction). `below` is the share of runs there in the year,
+#' and `ever` the share that have been there in that year or an earlier
+#' one. The two differ when a population can recover, and for extinction
+#' only when animals can arrive from elsewhere.
+#'
+#' By default every row of the projection is a run. `groups` gives the run
+#' of each row when a run has several populations; their sizes are added,
+#' so the threshold applies to the run as a whole. `by` labels the runs,
+#' such as the column `set` from [draw_effects()], and gives one summary
+#' per label: the table a sensitivity analysis starts from.
+#'
+#' @param object A projection from [project_rates()].
+#' @param threshold Size at or below which a run counts; 0 for extinction.
+#' @param by Optional labels, one per row of the projection (or one per
+#'   run), for a separate summary of each.
+#' @param groups Optional vector with one value per row of the projection:
+#'   the run it belongs to.
+#' @param classes Optional names or numbers of the classes to count, such as
+#'   adults only. Needs `keep = "all"`.
+#' @param probs Two probabilities for the lower and upper limits of size.
+#' @param ... Not used.
+#'
+#' @return A list of class `"summary.mpm_projection"` with `by_year`, a data
+#'   frame with one row per year (and per label of `by`): `year`, `runs`,
+#'   `below`, `ever`, and `mean`, `lower`, `median`, `upper` of size;
+#'   `final`, its rows for the last year; `time`, for each run the first
+#'   year at or below the threshold (`NA` if never); and `threshold`.
+#'
+#' @seealso [project_rates()], [draw_effects()]
+#'
+#' @examples
+#' rt <- rates_aas(data.frame(fys = 0.45, js1 = 0.75, as = 0.96, f = 1.5,
+#'                            dur1 = 9))
+#' N0 <- cbind(juv1 = rep(8, 500), adult = rep(4, 500))
+#' set.seed(1)
+#' out <- project_rates(N0, rt, years = 50, keep = "sizes")
+#' s <- summary(out)
+#' s
+#' tail(s$by_year, 3)
+#' plot(ever ~ year, s$by_year, type = "l", ylab = "Share of runs extinct")
+#' summary(s$time)   # years to extinction, for the runs that died out
+#'
+#' # risk of falling to 5 animals or fewer
+#' summary(out, threshold = 5)$final
+#'
+#' @export
+summary.mpm_projection <- function(object,threshold=0,by=NULL,groups=NULL,classes=NULL,probs=c(0.05,0.95),...){
+  k = object$kept
+  if(is.matrix(k)){
+    if(!is.null(classes)) stop("'classes' needs a projection run with keep = \"all\"")
+    S = k
+  } else if(is.array(k) && length(dim(k))==3){
+    cl = if(is.null(classes)) seq_len(dim(k)[2]) else if(is.character(classes)) match(classes,dimnames(k)[[2]]) else classes
+    if(!length(cl) || anyNA(cl) || any(cl<1 | cl>dim(k)[2])) stop("'classes' must name classes of the projection")
+    S = apply(k[,cl,,drop=FALSE],c(1,3),sum)
+  } else stop("the projection did not keep the size of every population: run project_rates() with keep = \"sizes\" or \"all\"")
+  if(!is.numeric(threshold) || length(threshold)!=1 || is.na(threshold) || threshold<0) stop("'threshold' must be one number, 0 or more")
+  if(!is.numeric(probs) || length(probs)!=2 || anyNA(probs) || any(probs<0 | probs>1) || probs[1]>probs[2]) stop("'probs' must be two probabilities, the lower first")
+  P = nrow(S); g = NULL
+  if(!is.null(groups)){
+    if(length(groups)!=P || anyNA(groups)) stop("'groups' needs one value per row of the projection (",P,")")
+    g = match(groups,unique(groups))
+    S = rowsum(S,g,reorder=FALSE); rownames(S) = unique(groups)
+  }
+  R = nrow(S); b = NULL
+  if(!is.null(by)){
+    if(anyNA(by) || !length(by)%in%c(P,R)) stop("'by' needs one value per row of the projection (",P,")",if(R!=P) paste0(" or per run (",R,")"))
+    if(length(by)!=R){
+      if(any(by!=by[match(g,g)])) stop("'by' must be the same for all rows of a run")
+      by = by[!duplicated(g)]
+    }
+    b = by
+  }
+  yrs = as.numeric(colnames(S)); Y = ncol(S)
+  below = ever = S<=threshold
+  for(t in seq_len(Y)[-1]) ever[,t] = ever[,t] | ever[,t-1]
+  # first year at or below the threshold
+  time = yrs[pmin(rowSums(!ever)+1,Y)]; time[!ever[,Y]] = NA
+  names(time) = rownames(S)
+  one = function(i){
+    q = apply(S[i,,drop=FALSE],2,stats::quantile,probs=c(probs[1],0.5,probs[2]),names=FALSE)
+    data.frame(year=yrs,runs=length(i),below=colMeans(below[i,,drop=FALSE]),ever=colMeans(ever[i,,drop=FALSE]),
+               mean=colMeans(S[i,,drop=FALSE]),lower=q[1,],median=q[2,],upper=q[3,])
+  }
+  if(is.null(b)) tab = one(seq_len(R)) else {
+    lv = unique(b)
+    tab = do.call(rbind,lapply(lv,function(v) cbind(by=v,one(which(b==v)))))
+  }
+  rownames(tab) = NULL
+  final = tab[tab$year==yrs[Y],,drop=FALSE]; rownames(final) = NULL
+  structure(list(by_year=tab,final=final,time=time,threshold=threshold),class="summary.mpm_projection")
+}
+
+#' @export
+print.summary.mpm_projection <- function(x,...){
+  f = x$final; yr = f$year[1]
+  what = if(x$threshold==0) "extinct" else paste0("at or below ",x$threshold)
+  cat("Projection summary: ",length(x$time)," run(s) over ",yr," year(s)\n",sep="")
+  if(nrow(f)==1){
+    cat("  ",what," in year ",yr,": ",format(100*f$below,digits=3),"%; at any time: ",format(100*f$ever,digits=3),"%\n",sep="")
+    cat("  size in year ",yr,": median ",format(f$median)," (",format(f$lower)," to ",format(f$upper),")\n",sep="")
+  } else {
+    cat("  ",nrow(f)," sets of runs ('by'); share ",what," at any time: ",format(100*min(f$ever),digits=3),"% to ",format(100*max(f$ever),digits=3),"%\n",sep="")
+    cat("  see $final for the last year of each set and $by_year for all years\n")
+  }
   invisible(x)
 }

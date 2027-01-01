@@ -1,5 +1,12 @@
 # MPM (development version)
 
+* New `summary()` method for projections: the share of runs extinct, or at
+  or below a threshold, by year (in the year and at any time so far), the
+  mean and spread of population size, and each run's time to the threshold;
+  by parameter set with `by`, and for runs of several populations with
+  `groups`. It needs the new `keep = "sizes"` of `project_rates()`, which
+  stores the size of every population in every year.
+
 * `project_year()` and `project_rates()` take a ceiling on the size of a
   population, `cap = list(total = TRUE, n = )`, for any model. Animals over
   the ceiling at the end of the year are removed at random, every animal
