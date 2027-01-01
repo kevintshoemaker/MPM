@@ -15,7 +15,7 @@
 )
 }
 \arguments{
-\item{object}{A projection from \code{\link[=project_rates]{project_rates()}}.}
+\item{object}{A projection from \code{\link[=project_from_rates]{project_from_rates()}}.}
 
 \item{threshold}{Size at or below which a run counts; 0 for extinction.}
 
@@ -40,7 +40,7 @@ frame with one row per year (and per label of \code{by}): \code{year}, \code{run
 year at or below the threshold (\code{NA} if never); and \code{threshold}.
 }
 \description{
-Summarises the runs of \code{\link[=project_rates]{project_rates()}}: for every year, the share of
+Summarises the runs of \code{\link[=project_from_rates]{project_from_rates()}}: for every year, the share of
 runs at or below a threshold, the share that have been there at any time
 so far, and the mean and spread of population size; and for every run,
 the year it first reached the threshold.
@@ -68,7 +68,7 @@ rt <- rates_aas(data.frame(fys = 0.45, js1 = 0.75, as = 0.96, f = 1.5,
                            dur1 = 9))
 N0 <- cbind(juv1 = rep(8, 500), adult = rep(4, 500))
 set.seed(1)
-out <- project_rates(N0, rt, years = 50, keep = "sizes")
+out <- project_from_rates(N0, rt, years = 50, keep = "sizes")
 s <- summary(out)
 s
 tail(s$by_year, 3)
@@ -80,5 +80,5 @@ summary(out, threshold = 5)$final
 
 }
 \seealso{
-\code{\link[=project_rates]{project_rates()}}, \code{\link[=draw_effects]{draw_effects()}}
+\code{\link[=project_from_rates]{project_from_rates()}}, \code{\link[=draw_effects]{draw_effects()}}
 }

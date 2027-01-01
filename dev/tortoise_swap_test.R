@@ -61,7 +61,7 @@ set.seed(9); cv = clim(327017)
 ta = system.time(for(i in 1:5) ra<-a(cv,rates=TRUE))[3]/5; tb = system.time(for(i in 1:5) rb<-b(cv,rates=TRUE))[3]/5
 cat("327,017 cells: tortoise",round(ta,2),"s; with rates_aas()",round(tb,2),"s; max difference",max(abs(as.matrix(ra)-as.matrix(rb))),"\n")
 rt = MPM::rates_aas(data.frame(fys=1,js1=ra$stay+ra$mature,as=ra$adsurv,f=ra$fec,dur1=pmax(params$paraminfo$MA$ma_min,pmin(params$paraminfo$MA$ma_max,round(tp$MA$ma_intercept_mn$this+tp$MA$ma_tempeff_mn$this*(cv$baseT+cv$mn_ann_temp_diff))))))
-cat("lambda_rates() against the tortoise lambda column:",max(abs(lambda_rates(rt)-ra$lambda)),"\n")
+cat("lambda_from_rates() against the tortoise lambda column:",max(abs(lambda_from_rates(rt)-ra$lambda)),"\n")
 # one cell through the single-matrix path of the original closure
 m = a(cv[1,],rates=FALSE)
 cat("one cell, MPM::do_aas() matrix against rate_matrix():",max(abs(unname(m)-unname(rate_matrix(rt,1)))),"\n")

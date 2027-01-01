@@ -42,12 +42,12 @@ test_that("first-year survival as named steps: same model, with the young counte
   a = rate_table(surv=c(0.5,0.8),to=to,prob=rbind(c(0.6,0.4),c(1,0)),frac_repro=c(0,1),fec=40,fys=0.3*0.2)
   b = rate_table(surv=c(0.5,0.8),to=to,prob=rbind(c(0.6,0.4),c(1,0)),frac_repro=c(0,1),fec=40,fys_steps=c(hatch=0.3,age1=0.2))
   expect_equal(unname(b$fys[1,1]),0.06); expect_equal(colnames(b$fys_steps),c("hatch","age1"))
-  expect_equal(rate_matrix(b),rate_matrix(a)); expect_equal(lambda_rates(b),lambda_rates(a)); expect_equal(r0_rates(b),r0_rates(a))
+  expect_equal(rate_matrix(b),rate_matrix(a)); expect_equal(lambda_from_rates(b),lambda_from_rates(a)); expect_equal(r0_from_rates(b),r0_from_rates(a))
   expect_error(rate_table(surv=c(0.5,0.8),to=to,prob=rbind(c(0.6,0.4),c(1,0)),frac_repro=c(0,1),fec=40,fys=0.1,fys_steps=c(0.3,0.2)),"product of 'fys_steps'")
   expect_error(rate_table(surv=c(0.5,0.8),to=to,prob=rbind(c(0.6,0.4),c(1,0)),fys_steps=c(0.3,1.2)),"'fys_steps' must be between 0 and 1")
   expect_output(print(b),"first-year survival in steps: hatch, age1")
   set.seed(4); P = 1e5; N = matrix(c(20,10),P,2,byrow=TRUE)
-  ya = project_year(N,a); yb = project_year(N,b)
+  ya = project_step(N,a); yb = project_step(N,b)
   expect_null(ya$steps); expect_equal(colnames(yb$steps),c("hatch","age1"))
   expect_true(all(yb$steps[,1]<=yb$births)); expect_true(all(yb$steps[,2]<=yb$steps[,1]))
   expect_equal(unname(yb$steps[,2]),unname(rowSums(yb$recruits)))
@@ -57,9 +57,9 @@ test_that("first-year survival as named steps: same model, with the young counte
   d = rate_table(surv=matrix(0.7,3,2),to=to,prob=rbind(c(0.6,0.4),c(1,0)),frac_repro=c(0,1),fec=10,born_into=1:2,born_share=c(0.5,0.5),
                  fys_steps=cbind(egg=c(0.5,0.4,0.3),fry=c(0.5,0.5,0.5)))
   expect_equal(unname(d$fys),cbind(c(.25,.2,.15),c(.25,.2,.15))); expect_equal(unname(d[2:3]$fys_steps[,1]),c(0.4,0.3))
-  set.seed(5); y = project_year(matrix(c(0,30),P,2,byrow=TRUE),d,index=rep(1:3,length.out=P))
+  set.seed(5); y = project_step(matrix(c(0,30),P,2,byrow=TRUE),d,index=rep(1:3,length.out=P))
   for(i in 1:3) expect_true(near(rowSums(y$recruits)[seq(i,P,3)],300*c(.25,.2,.15)[i]))
-  pr = project_rates(matrix(c(20,10),50,2,byrow=TRUE),b,years=5)
+  pr = project_from_rates(matrix(c(20,10),50,2,byrow=TRUE),b,years=5)
   expect_equal(colnames(pr$events),c("breeders","births","recruits","deaths","blocked","hatch","age1"))
   expect_equal(unname(pr$events[,"age1"]),unname(pr$events[,"recruits"]))
 })
@@ -81,7 +81,7 @@ test_that("a made-up lake and stream model: recruits placed in reaches, fish mov
     move_year(N-rec,leave)$N + move_year(rec,place)$N
   }
   set.seed(6)
-  r = replicate(3000,{y = project_year(N0,rt,index=index); c(after(1,y$N,y),sum(y$N))})
+  r = replicate(3000,{y = project_step(N0,rt,index=index); c(after(1,y$N,y),sum(y$N))})
   expect_true(all(colSums(r[1:12,])==r[13,]))     # movement neither adds nor removes fish
   # expected numbers: survivors by population, small fish moved down, lake recruits placed in the reaches
   S = sapply(1:3,function(i) rate_matrix(rt,index[i],parts=TRUE)$U %*% N0[i,])       # class x population
@@ -90,7 +90,7 @@ test_that("a made-up lake and stream model: recruits placed in reaches, fish mov
   ex[1,small] = ex[1,small] + 0.25*(ex[2,small]+ex[3,small]); ex[2:3,small] = 0.75*ex[2:3,small]
   ex[2,small] = ex[2,small] + 0.6*rec; ex[3,small] = ex[3,small] + 0.4*rec
   for(i in 1:12) expect_true(near(r[i,],ex[i]))
-  out = project_rates(N0,rt,years=15,index=index,after=after)
+  out = project_from_rates(N0,rt,years=15,index=index,after=after)
   expect_equal(dim(out$totals),c(16L,4L)); expect_true(all(out$events[,"hatch"]<=out$events[,"births"]))
-  expect_error(project_rates(N0,rt,years=2,index=index,after=function(year,N,y) N[1:2,]),"'after' must return")
+  expect_error(project_from_rates(N0,rt,years=2,index=index,after=function(year,N,y) N[1:2,]),"'after' must return")
 })

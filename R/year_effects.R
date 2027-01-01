@@ -85,7 +85,7 @@ cor_root <- function(m,what){
 #'   model.
 #'
 #' @seealso [vary_beta()], [draw_effects()], [vital_rates()],
-#'   [project_rates()]
+#'   [project_from_rates()]
 #'
 #' @examples
 #' # 50 years for 200 replicates of one population; survival and breeding
@@ -100,7 +100,7 @@ cor_root <- function(m,what){
 #'                      f = ~ vary_lnorm(repro, 1.5, 0.5), dur = 9)
 #' head(model(z[[1]]), 3)
 #' N0 <- cbind(juv1 = rep(8, 200), adult = rep(4, 200))
-#' out <- project_rates(N0, function(year, N) rates_aas(model(z[[year]])),
+#' out <- project_from_rates(N0, function(year, N) rates_aas(model(z[[year]])),
 #'                      years = 50)
 #' out
 #'
@@ -397,7 +397,7 @@ vary_event <- function(z,prob){
 #'   as = ~ vary_beta(year, vary_unif(u_as, 0.93, 0.98), 0.01),
 #'   f = ~ vary_unif(u_f, 1, 2), dur = 9)
 #' N0 <- cbind(juv1 = rep(8, nrow(u)), adult = rep(4, nrow(u)))
-#' out <- project_rates(N0, function(year, N) rates_aas(model(z[[year]])),
+#' out <- project_from_rates(N0, function(year, N) rates_aas(model(z[[year]])),
 #'                      years = 30)
 #' gone <- tapply(rowSums(out$N) == 0, u$set, mean)   # by parameter set
 #' summary(gone)

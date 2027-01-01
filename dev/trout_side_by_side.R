@@ -5,9 +5,9 @@
 #
 #   A  the simulator as it is
 #   B  the simulator with its yearly steps replaced by MPM's, by name: project_rates() and
-#      stream3_year() call project_year(); rates_to_matrix() calls rate_matrix()
+#      stream3_year() call project_step(); rates_to_matrix() calls rate_matrix()
 #   C  the model rebuilt with MPM: one rate table over lake and stream classes,
-#      project_rates() with a rates function, move_year() in the 'after' step
+#      project_from_rates() with a rates function, move_year() in the 'after' step
 #
 # A and B run the full scenario (random water years, dry reaches, harvest). C is compared
 # with A on fixed water years, so that only chance among fish differs.
@@ -44,7 +44,7 @@ as_table = function(r){
 
 lake_year_mpm = function(n,r){
   rt = as_table(r)
-  y = MPM::project_year(floor(n),rt)
+  y = MPM::project_step(floor(n),rt)
   new = y$N*0; new[r$born_into] = y$recruits[1,]
   grew1 = y$N*0
   for(cl in r$born_into) for(d in which(rt$to[cl,]!=cl)) grew1[rt$to[cl,d]] = grew1[rt$to[cl,d]] + y$survivors[1,cl,d]
@@ -67,7 +67,7 @@ stream_table = function(s3,phi0,adj=0,spawn_on=1,nf=4){
   MPM::rate_table(surv=surv,to=to,prob=prob,frac_repro=fr,fec=LCTfecundity(s3$res_len),fys=1,born_into=1L)
 }
 stream_year_mpm = function(n,s3,phi0,adj=0,spawn_on=1,nf=4){
-  y = MPM::project_year(c(floor(n),0,0),stream_table(s3,phi0,adj,spawn_on,nf))
+  y = MPM::project_step(c(floor(n),0,0),stream_table(s3,phi0,adj,spawn_on,nf))
   stay = y$N[1:(2*nf)]; stay[1] = 0
   list(stay=stay,leave=y$N[2*nf+1:2],eggs=y$births)
 }
@@ -142,7 +142,7 @@ mpm_model = function(s,covseries,yearindex){
                        ncshare=if(is.null(sc$nc_share)) 0 else sc$nc_share)
   cov0 = c(lakelevel=as.numeric(standardize(hc$initlevel[1],"lakelev")),streamflow=as.numeric(standardize(hc$initlevel[2],"flow")))
   bad = lct_rates(params,tp,sc,si,cov0,"lake",1,0)
-  while(lambda_rates(as_table(bad))>1) bad$fec = bad$fec*0.6
+  while(lambda_from_rates(as_table(bad))>1) bad$fec = bad$fec*0.6
   yre = tp$PHI$lakesurv_year_raneff$this
 
   # destinations: lake classes as in the simulator; a stream fish leaves (for the lake's smallest class) or moves up a slot
@@ -192,7 +192,7 @@ mpm_model = function(s,covseries,yearindex){
   }
   function(N0){
     N = matrix(0,nr+1,C,dimnames=list(pops,cls)); N[1,Lk] = N0[,1]; N[-1,2*nf+1:(2*nf)] = t(N0[,-1])
-    k = MPM::project_rates(N,rates,years=nrow(covseries),after=after,keep="all")$kept
+    k = MPM::project_from_rates(N,rates,years=nrow(covseries),after=after,keep="all")$kept
     o = array(0,c(dim(k)[3],2*nf,nr+1)); o[,,1] = t(k[1,Lk,])
     for(t in 1:nr) o[,,t+1] = t(k[t+1,2*nf+1:(2*nf),])
     o

@@ -102,7 +102,7 @@ model <- vital_rates(fys = 0.45, js = ~ vary_beta(surv, 0.75, 0.08),
                      f = ~ vary_lnorm(repro, 1.5, 0.5), dur = 9)
 head(model(z[[1]]), 3)
 N0 <- cbind(juv1 = rep(8, 200), adult = rep(4, 200))
-out <- project_rates(N0, function(year, N) rates_aas(model(z[[year]])),
+out <- project_from_rates(N0, function(year, N) rates_aas(model(z[[year]])),
                      years = 50)
 out
 
@@ -120,5 +120,5 @@ table(rowSums(matrix(burnt, ncol = 3, byrow = TRUE)))   # none or all three
 }
 \seealso{
 \code{\link[=vary_beta]{vary_beta()}}, \code{\link[=draw_effects]{draw_effects()}}, \code{\link[=vital_rates]{vital_rates()}},
-\code{\link[=project_rates]{project_rates()}}
+\code{\link[=project_from_rates]{project_from_rates()}}
 }

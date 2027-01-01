@@ -66,7 +66,7 @@
 #' sites <- data.frame(temp = c(18, 21, 24))
 #' x <- model(sites)
 #' x
-#' lambda_rates(rates_unroll(x))
+#' lambda_from_rates(rates_unroll(x))
 #'
 #' @export
 vital_rates <- function(fys,js,as,f,dur,...,data=NULL){

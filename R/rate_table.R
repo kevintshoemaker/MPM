@@ -28,7 +28,7 @@
 #' **Survival that depends on breeding.** With `surv_repro`, the breeders of
 #' a class survive with that probability and the rest with `surv`. The
 #' projection matrix uses the average of the two, weighted by `frac_repro`;
-#' [project_year()] draws the breeders first and then each group's survivors.
+#' [project_step()] draws the breeders first and then each group's survivors.
 #' Destinations are the same for both groups.
 #'
 #' Values are recycled over rate sets. A vector given for `surv`,
@@ -64,7 +64,7 @@
 #'   or a matrix with one row per rate set and one named column per step.
 #'   `fys` may then be left out; if given it must equal the product of the
 #'   steps, so the steps apply to every newborn class alike. Matrices and
-#'   growth rates use only the product. [project_year()] draws the steps in
+#'   growth rates use only the product. [project_step()] draws the steps in
 #'   turn and returns the young alive after each.
 #'
 #' @return A list of class `"mpm_rates"` with elements `surv`, `to`, `prob`,

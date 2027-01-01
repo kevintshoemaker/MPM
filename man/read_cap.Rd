@@ -20,7 +20,7 @@ read_cap(cap, x, P)
 for a ceiling on the total, \code{total}, the classes counted.
 }
 \description{
-Internal helper. Checks the \code{cap} argument of \code{\link[=project_year]{project_year()}} against a
+Internal helper. Checks the \code{cap} argument of \code{\link[=project_step]{project_step()}} against a
 rate table and returns the ceiling of each population with, for a ceiling
 on a class, the class and the classes whose survivors can enter it, and
 for a ceiling on the total, the classes counted.

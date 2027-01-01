@@ -52,7 +52,7 @@ test_that("a tortoise-style model equals the rates computed by hand", {
   rt = rates_aas(x)
   ref = do_aas_exact_vec(js=phi_j,as=phi_a,f=f*phi_h,t=dur)
   expect_equal(rt$surv[,1]*rt$prob[,1,2],ref$mature,tolerance=1e-10,ignore_attr=TRUE)
-  expect_equal(lambda_rates(rt),ref$lambda,tolerance=1e-10)
+  expect_equal(lambda_from_rates(rt),ref$lambda,tolerance=1e-10)
 })
 
 test_that("errors name the rate, row and column", {
@@ -101,7 +101,7 @@ test_that("prob_from_logits()", {
   to = rbind(c(1,2,3),c(2,3,NA),c(3,NA,NA))
   prob = array(0,c(3,3,3)); prob[,1,] = p3; prob[,2,1:2] = prob_from_logits(0.3*temp,ref=1); prob[,3,1] = 1
   rt = rate_table(surv=c(0.3,0.6,0.8),to=to,prob=prob,frac_repro=c(0,0.5,1),fec=c(0,20,60),fys=0.02)
-  expect_equal(length(lambda_rates(rt)),3)
+  expect_equal(length(lambda_from_rates(rt)),3)
   expect_error(prob_from_logits(eta),"choose the reference")
   expect_error(prob_from_logits(eta,ref=4),"between 1 and 3")
   expect_error(prob_from_logits(c(1,NA),ref=1),"no missing")

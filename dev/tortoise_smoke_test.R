@@ -1,5 +1,5 @@
 # Smoke test: the tortoise simulation as it is, against the same simulation with
-# MPM::rates_aas() building the rates and MPM::project_year() making the yearly draw.
+# MPM::rates_aas() building the rates and MPM::project_step() making the yearly draw.
 # Reads the tortoise folder only; everything it writes goes to 'out'.
 # Rscript tortoise_smoke_test.R <out folder> [years] [seeds per parameter draw] [workers] [clim] [run] [draws] [first seed]
 # clim: "nocc" (no climate change; needs no yearly climate layers, so any number of years) or "cc"
@@ -39,7 +39,7 @@ setup = function(tdir,run,mpm,out,ny){
     structure(data.frame(stay=rt$surv[,1]*rt$prob[,1,1],mature=rt$surv[,1]*rt$prob[,1,2],fec=rt$fec[,2],adsurv=rt$surv[,2],lambda=rt$lambda_ref),rt=rt)
   }
   mpm_proj <<- function(juv,ad,rates,ceil=Inf){
-    y = project_year(cbind(floor(juv),floor(ad)),attr(rates,"rt"),cap=list(class="adult",n=rep_len(ceil,length(juv))))
+    y = project_step(cbind(floor(juv),floor(ad)),attr(rates,"rt"),cap=list(class="adult",n=rep_len(ceil,length(juv))))
     events <<- events + c(sum(y$births),sum(y$recruits),sum(y$deaths),sum(y$blocked))
     unname(y$N)
   }

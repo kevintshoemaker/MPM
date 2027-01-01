@@ -53,7 +53,7 @@ climate values spanning the range the model sees (baseline temperature 16 to
 | Largest difference in any of the five columns, 30 replicates x 20,000 cells | 2.2e-16 |
 | `do.stoch.proj()` with the same seed, ceiling 15 | identical counts in all 600,000 cells |
 | Growth rates covered | 0.96 to 1.17 |
-| `lambda_rates()` against the `lambda` column, 327,017 cells | 2.2e-16 |
+| `lambda_from_rates()` against the `lambda` column, 327,017 cells | 2.2e-16 |
 | Single-matrix path (`MPM::do_aas()`) against `rate_matrix()` of the table | identical |
 | Time for 327,017 cells, whole closure call | 3.1 s before, 2.8 s after |
 
@@ -100,7 +100,7 @@ set to the tortoise code and to a run folder holding `params.RData`.
 ## Smoke test inside the simulation (2026-12-24)
 
 `dev/tortoise_smoke_test.R` runs `doReplicate()` as it is and again with
-`rates_aas()` building the rates and `project_year()` making the yearly draw,
+`rates_aas()` building the rates and `project_step()` making the yearly draw,
 on the real rasters, dispersal and per-cell ceilings. It reads the tortoise
 folder and writes only to the folder given as its first argument. The two
 functions are swapped by name (`do_aas_exact_vec`, `do.stoch.proj`); the

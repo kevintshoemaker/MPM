@@ -1405,3 +1405,30 @@ Kevin asked for the standard PVA outputs on 2027-01-01. Built as a
   limits at 5% and 95%; the element names.
 - Not built: occupancy (share of a run's populations still present),
   summaries by class, analysis of which parameters matter.
+
+### Names for functions that take a rate table (2027-01-01)
+
+Kevin, 2027-01-01: `project_rates()` reads as projecting rates. His rule:
+a function that takes a rate table ends in `_from_rates`, as
+`rates_from_matrix()` already does the other way. Renamed on that day (no
+aliases, nothing released used the old names; earlier sections of this
+plan keep the old names):
+
+| Old | New |
+|---|---|
+| `project_rates()` | `project_from_rates()` |
+| `project_year()` | `project_step()` |
+| `lambda_rates()` | `lambda_from_rates()` |
+| `r0_rates()` | `r0_from_rates()` |
+
+- `project_step()` stays exported, outside the rule: it is the single step
+  of `project_from_rates()`, for simulators with their own loop (the
+  tortoise and trout tests call it).
+- Kevin also raised that a year should not be built into the time step.
+  The projection does not depend on the length of a step; the names and
+  wording do. Still open: `rate_matrix()` to `matrix_from_rates()`;
+  `move_year()` (`move_step()`, `move_pop()`); `year_effects()`
+  (`env_effects()` or other); the argument `years` to `steps`; `by_year`
+  and `year` in `summary()`; an option for one draw of year effects to
+  last several steps (seasonal models). Life-history outputs for rate
+  tables would follow the rule (`gen_time_from_rates()`).

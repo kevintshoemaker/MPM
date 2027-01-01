@@ -33,8 +33,8 @@ others.
    of covariates: `vital_rates()`.
 2. **From vital rates to a rate table.** The builders `rates_unroll()` and
    `rates_aas()`, or `rate_table()` for a model written by hand.
-3. **From a rate table to numbers of animals.** `project_year()` for one
-   year, `project_rates()` for many, and `move_year()` for movement among
+3. **From a rate table to numbers of animals.** `project_step()` for one
+   year, `project_from_rates()` for many, and `move_year()` for movement among
    populations.
 
 A **rate table** holds the same model as a projection matrix, with survival,
@@ -66,9 +66,9 @@ each row is the same model as `do_unroll()` would build. `rates_aas()` gives
 the stage-structured model of `do_aas()` from the same input.
 
 ```{r}
-lambda_rates(rt)
-r0_rates(rt)
-lambda_rates(rates_aas(x))
+lambda_from_rates(rt)
+r0_from_rates(rt)
+lambda_from_rates(rates_aas(x))
 ```
 
 `rate_matrix()` returns the projection matrix of one rate set, or its two
@@ -98,7 +98,7 @@ model <- vital_rates(fys = 0.45, js = 0.75, as = 0.96,
                      dur = ~ pmax(6, pmin(12, round(24 - 0.7 * temp))))
 sites <- data.frame(temp = c(18, 21, 24))
 model(sites)
-lambda_rates(rates_unroll(model(sites)))
+lambda_from_rates(rates_unroll(model(sites)))
 ```
 
 The coefficients would normally come from a fitted model. MPM does not fit
@@ -120,7 +120,7 @@ size <- rate_table(surv = c(0.3, 0.6, 0.8), to = to, prob = prob,
                    frac_repro = c(0, 0.5, 1), fec = c(0, 20, 60), fys = 0.02,
                    classes = c("small", "medium", "large"))
 rate_matrix(size, parts = TRUE)
-lambda_rates(size)
+lambda_from_rates(size)
 ```
 
 `frac_repro` is the share of a class that breeds and `fec` the offspring of
@@ -144,7 +144,7 @@ together is refused, because the split cannot be recovered.
 
 ## One year
 
-`project_year()` takes the numbers in each class, one row per population,
+`project_step()` takes the numbers in each class, one row per population,
 and returns the numbers a year later. Every animal has one fate. Breeders
 are drawn first, then births, then the young that survive their first year.
 
@@ -153,7 +153,7 @@ rt1 <- rates_aas(data.frame(fys = 0.45, js1 = 0.75, as = 0.96, f = 1.5,
                             dur1 = 9))
 N <- cbind(juv1 = rep(20, 1000), adult = rep(10, 1000))
 set.seed(1)
-y <- project_year(N, rt1)
+y <- project_step(N, rt1)
 head(y$N, 3)
 colMeans(y$N)
 drop(rate_matrix(rt1) %*% c(20, 10))
@@ -176,13 +176,13 @@ per population, or use `index` to say which rate set each population uses.
 
 ## Many years
 
-`project_rates()` repeats the yearly step and keeps the totals over
+`project_from_rates()` repeats the yearly step and keeps the totals over
 populations and the events of each year.
 
 ```{r}
 N0 <- cbind(juv1 = rep(8, 500), adult = rep(4, 500))
 set.seed(1)
-out <- project_rates(N0, rt1, years = 50)
+out <- project_from_rates(N0, rt1, years = 50)
 out
 tail(out$events, 3)
 ```
@@ -197,7 +197,7 @@ mean and spread of population size.
 
 ```{r}
 set.seed(1)
-out <- project_rates(N0, rt1, years = 50, keep = "sizes")
+out <- project_from_rates(N0, rt1, years = 50, keep = "sizes")
 s <- summary(out)
 s
 tail(s$by_year, 3)
@@ -219,7 +219,7 @@ of populations that have died out, for the figures that follow.
 ```{r}
 gone <- function(year, N) mean(rowSums(N) == 0)
 set.seed(1)
-out <- project_rates(N0, rt1, years = 50, keep = gone)
+out <- project_from_rates(N0, rt1, years = 50, keep = gone)
 const <- unlist(out$kept)
 plot(0:50, const, type = "l", xlab = "Year",
      ylab = "Share of populations extinct")
@@ -258,7 +258,7 @@ numbers, which builds that year's rate table.
 ```{r}
 base <- data.frame(fys = 0.45, js1 = 0.75, as = 0.96, f = 1.5, dur1 = 9)
 yearly <- function(year, N) rates_aas(model(z[[year]]), ref = base)
-vary <- project_rates(N0, yearly, years = 50, keep = gone)
+vary <- project_from_rates(N0, yearly, years = 50, keep = gone)
 plot(0:50, unlist(vary$kept), type = "l", xlab = "Year",
      ylab = "Share of populations extinct")
 lines(0:50, const, lty = 2)
@@ -299,7 +299,7 @@ fire_model <- vital_rates(
   fys = 0.45, js = ~ vary_beta(surv, 0.75, 0.10),
   as = ~ vary_beta(surv, 0.96, 0.03) * ifelse(vary_event(fire, 0.05), 0.5, 1),
   f = ~ vary_lnorm(repro, 1.5, 0.75) * !vary_event(fire, 0.05), dur = 9)
-burn <- project_rates(N0, function(year, N)
+burn <- project_from_rates(N0, function(year, N)
   rates_aas(fire_model(zf[[year]]), ref = base), years = 50, keep = gone)
 c(fires = unlist(burn$kept)[51], no_fires = unlist(vary$kept)[51])
 ```
@@ -335,7 +335,7 @@ u_model <- vital_rates(
   as = ~ vary_beta(surv, vary_unif(u_as, 0.93, 0.98), 0.02),
   f = ~ vary_unif(u_f, 1, 2), dur = 9)
 Nu <- cbind(juv1 = rep(8, nrow(u)), adult = rep(4, nrow(u)))
-out_u <- project_rates(Nu, function(year, N) rates_aas(u_model(zu[[year]])),
+out_u <- project_from_rates(Nu, function(year, N) rates_aas(u_model(zu[[year]])),
                        years = 50, keep = "sizes")
 ```
 
@@ -374,7 +374,7 @@ dd_model <- vital_rates(fys = 0.45, js = 0.75, as = 0.96,
 dd <- function(year, N) rates_aas(dd_model(data.frame(adults = N[, "adult"])))
 N2 <- cbind(juv1 = rep(20, 500), adult = rep(10, 500))
 set.seed(3)
-out_dd <- project_rates(N2, dd, years = 80)
+out_dd <- project_from_rates(N2, dd, years = 80)
 plot(0:80, out_dd$totals[, "adult"] / 500, type = "l", xlab = "Year",
      ylab = "Mean adults per population")
 ```
@@ -390,7 +390,7 @@ later year.
 
 ```{r}
 set.seed(4)
-capped <- project_rates(N2, rt1, years = 30,
+capped <- project_from_rates(N2, rt1, years = 30,
                         cap = list(class = "adult", n = 12), keep = "all")
 max(capped$kept[, "adult", ])
 ```
@@ -403,7 +403,7 @@ random and the rest do not breed that year.
 N1 <- matrix(0, 500, ncol(rt$surv), dimnames = list(NULL, rt$classes$name))
 N1[, 1:9] <- 4; N1[, 10] <- 15
 set.seed(5)
-y <- project_year(N1, rt[2], cap = list(breeders = TRUE, n = 12))
+y <- project_step(N1, rt[2], cap = list(breeders = TRUE, n = 12))
 range(rowSums(y$breeders))
 mean(y$blocked)
 ```
@@ -417,7 +417,7 @@ biological question, and `rates_unroll()` offers two answers.
 
 ```{r}
 rt_b <- rates_unroll(x[2, ], by_breeding = TRUE)
-all.equal(lambda_rates(rt_b), lambda_rates(rt[2]))
+all.equal(lambda_from_rates(rt_b), lambda_from_rates(rt[2]))
 ```
 
 The matrix and the growth rate are the same either way. The difference shows
@@ -431,7 +431,7 @@ growth. `classes` in the list counts some classes only.
 
 ```{r}
 set.seed(8)
-full <- project_rates(N2, rt1, years = 30, cap = list(total = TRUE, n = 40),
+full <- project_from_rates(N2, rt1, years = 30, cap = list(total = TRUE, n = 40),
                       keep = function(year, N) max(rowSums(N)))
 max(unlist(full$kept))
 tail(full$events[, c("deaths", "removed")], 3)
@@ -454,9 +454,9 @@ size2 <- rate_table(surv = c(0.3, 0.6, 0.8), to = to, prob = prob,
                     frac_repro = c(0, 0.5, 1), fec = c(0, 20, 60),
                     fys_steps = c(hatch = 0.2, age1 = 0.1),
                     classes = c("small", "medium", "large"))
-all.equal(lambda_rates(size2), lambda_rates(size))
+all.equal(lambda_from_rates(size2), lambda_from_rates(size))
 set.seed(6)
-y <- project_year(c(small = 200, medium = 60, large = 30), size2)
+y <- project_step(c(small = 200, medium = 60, large = 30), size2)
 y$births
 y$steps
 ```
@@ -480,7 +480,7 @@ m$lost
 
 In a projection, movement goes in the `after` step, which runs once a year
 after survival and reproduction. If the function takes a third argument it
-receives that year's `project_year()` result, so the year's recruits can be
+receives that year's `project_step()` result, so the year's recruits can be
 moved separately from older animals.
 
 The example is a lake and a creek. Fish breed in both, the young of lake
@@ -502,7 +502,7 @@ after <- function(year, N, y) {
   move_year(N - rec, down)$N + move_year(rec, place)$N
 }
 set.seed(8)
-sim <- project_rates(N, both, years = 25, after = after, keep = "all")
+sim <- project_from_rates(N, both, years = 25, after = after, keep = "all")
 matplot(0:25, t(apply(sim$kept, c(1, 3), sum)), type = "l", lty = 1:2,
         col = 1, xlab = "Year", ylab = "Fish")
 legend("right", rownames(N), lty = 1:2, bty = "n")

@@ -23,7 +23,7 @@ the diagonal); and \code{lost}, the numbers that left, by origin and class.
 Moves whole animals among a few named populations. Each animal has one
 outcome: it stays, it moves to one other population, or it leaves the
 populations altogether. Movement is a step of its own, separate from
-survival and reproduction (\code{\link[=project_year]{project_year()}}); the probabilities are those
+survival and reproduction (\code{\link[=project_step]{project_step()}}); the probabilities are those
 of animals alive when the step is applied.
 }
 \details{
@@ -39,8 +39,8 @@ probability of staying on the diagonal. If the probabilities of an
 origin and class sum to less than 1, the remainder is lost.
 }
 
-A typical use is in the \code{after} step of \code{\link[=project_rates]{project_rates()}}, where the
-year's recruits (\code{recruits} in the result of \code{\link[=project_year]{project_year()}}) can be
+A typical use is in the \code{after} step of \code{\link[=project_from_rates]{project_from_rates()}}, where the
+year's recruits (\code{recruits} in the result of \code{\link[=project_step]{project_step()}}) can be
 moved with one set of probabilities and older animals with another.
 
 The function loops over populations and classes, so it suits tens of
@@ -57,5 +57,5 @@ m$N
 m$lost
 }
 \seealso{
-\code{\link[=project_year]{project_year()}}, \code{\link[=project_rates]{project_rates()}}
+\code{\link[=project_step]{project_step()}}, \code{\link[=project_from_rates]{project_from_rates()}}
 }

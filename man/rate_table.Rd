@@ -59,7 +59,7 @@ example from egg to hatching and from hatching to age 1: a named vector,
 or a matrix with one row per rate set and one named column per step.
 \code{fys} may then be left out; if given it must equal the product of the
 steps, so the steps apply to every newborn class alike. Matrices and
-growth rates use only the product. \code{\link[=project_year]{project_year()}} draws the steps in
+growth rates use only the product. \code{\link[=project_step]{project_step()}} draws the steps in
 turn and returns the young alive after each.}
 }
 \value{
@@ -94,7 +94,7 @@ matrices that are already split into the two parts.
 \strong{Survival that depends on breeding.} With \code{surv_repro}, the breeders of
 a class survive with that probability and the rest with \code{surv}. The
 projection matrix uses the average of the two, weighted by \code{frac_repro};
-\code{\link[=project_year]{project_year()}} draws the breeders first and then each group's survivors.
+\code{\link[=project_step]{project_step()}} draws the breeders first and then each group's survivors.
 Destinations are the same for both groups.
 
 Values are recycled over rate sets. A vector given for \code{surv},

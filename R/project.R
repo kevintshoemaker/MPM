@@ -37,7 +37,7 @@ share_left <- function(p,left){
 
 #' Read a ceiling
 #'
-#' Internal helper. Checks the `cap` argument of [project_year()] against a
+#' Internal helper. Checks the `cap` argument of [project_step()] against a
 #' rate table and returns the ceiling of each population with, for a ceiling
 #' on a class, the class and the classes whose survivors can enter it, and
 #' for a ceiling on the total, the classes counted.
@@ -81,6 +81,8 @@ read_cap <- function(cap,x,P){
 #' Takes the numbers in each class of many populations and a rate table, and
 #' draws the numbers one year later. Counts stay whole: every animal lives or
 #' dies, and moves to one class.
+#' This is the single step that [project_from_rates()] repeats; call it
+#' directly from a simulator that has its own loop over years.
 #'
 #' @details
 #' The census is just before breeding. Within the year:
@@ -173,7 +175,7 @@ read_cap <- function(cap,x,P){
 #'   `removed` holds the animals taken out (population by class); otherwise
 #'   it is `NULL`.
 #'
-#' @seealso [project_rates()], [move_year()], [rate_table()]
+#' @seealso [project_from_rates()], [move_year()], [rate_table()]
 #'
 #' @examples
 #' # 1,000 populations with the same rates, 20 juveniles and 10 adults each
@@ -181,22 +183,22 @@ read_cap <- function(cap,x,P){
 #'                            dur1 = 9))
 #' N <- cbind(juv1 = rep(20, 1000), adult = rep(10, 1000))
 #' set.seed(1)
-#' out <- project_year(N, rt)
+#' out <- project_step(N, rt)
 #' colMeans(out$N)
 #' drop(rate_matrix(rt) %*% c(20, 10))   # the expected numbers
 #'
 #' # no more than 12 adults in a population
-#' capped <- project_year(N, rt, cap = list(class = "adult", n = 12))
+#' capped <- project_step(N, rt, cap = list(class = "adult", n = 12))
 #' max(capped$N[, "adult"])
 #' mean(capped$blocked)
 #'
 #' # no more than 30 animals in a population
-#' full <- project_year(N, rt, cap = list(total = TRUE, n = 30))
+#' full <- project_step(N, rt, cap = list(total = TRUE, n = 30))
 #' max(rowSums(full$N))
 #' colMeans(full$removed)
 #'
 #' @export
-project_year <- function(N,rates,index=NULL,cap=NULL){
+project_step <- function(N,rates,index=NULL,cap=NULL){
   x = rates
   if(!inherits(x,"mpm_rates")) stop("'rates' must be a rate table")
   C = ncol(x$surv); n = nrow(x$surv); K = length(x$born_into)
@@ -310,7 +312,7 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 
 #' Project populations over many years
 #'
-#' Repeats [project_year()], with rates that may change from year to year
+#' Repeats [project_step()], with rates that may change from year to year
 #' and may depend on the numbers present.
 #'
 #' @details
@@ -330,7 +332,7 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 #' the numbers to carry forward. Use it for movement among populations (see
 #' [move_year()]) and for steps that MPM does not do, such as harvest. If
 #' the function takes a third argument it also receives the year's result
-#' from [project_year()], so that, for example, the year's recruits can be
+#' from [project_step()], so that, for example, the year's recruits can be
 #' moved apart from older animals.
 #'
 #' Storing every population in every year can take a great deal of memory,
@@ -345,9 +347,9 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 #'   class, or a vector for one population.
 #' @param rates A rate table, a list of them, or a function; see Details.
 #' @param years Number of years to project.
-#' @param index,cap As for [project_year()].
+#' @param index,cap As for [project_step()].
 #' @param after Optional function of the year, the numbers and, if it takes
-#'   a third argument, the year's result from [project_year()]; it returns
+#'   a third argument, the year's result from [project_step()]; it returns
 #'   numbers.
 #' @param keep `"totals"` (the default), `"sizes"`, `"all"`, or a function
 #'   of the year and the numbers.
@@ -362,7 +364,7 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 #'   `keep = "all"` an array of populations by classes by years, with a
 #'   function a list of its results.
 #'
-#' @seealso [project_year()], [summary.mpm_projection()], [vital_rates()]
+#' @seealso [project_step()], [summary.mpm_projection()], [vital_rates()]
 #'
 #' @examples
 #' # 500 populations for 20 years at constant rates
@@ -370,7 +372,7 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 #'                            dur1 = 9))
 #' N0 <- cbind(juv1 = rep(20, 500), adult = rep(10, 500))
 #' set.seed(1)
-#' out <- project_rates(N0, rt, years = 20)
+#' out <- project_from_rates(N0, rt, years = 20)
 #' out
 #' tail(out$totals, 3)
 #'
@@ -378,12 +380,12 @@ project_year <- function(N,rates,index=NULL,cap=NULL){
 #' model <- vital_rates(fys = 0.45, js = 0.75, as = 0.96,
 #'                      f = ~ 1.5 * pmax(0, 1 - adults / 30), dur = 9)
 #' dd <- function(year, N) rates_aas(model(data.frame(adults = N[, "adult"])))
-#' out2 <- project_rates(N0, dd, years = 20,
+#' out2 <- project_from_rates(N0, dd, years = 20,
 #'                       keep = function(year, N) mean(rowSums(N) == 0))
 #' unlist(out2$kept)   # share of populations extinct, by year
 #'
 #' @export
-project_rates <- function(N,rates,years,index=NULL,cap=NULL,after=NULL,keep="totals"){
+project_from_rates <- function(N,rates,years,index=NULL,cap=NULL,after=NULL,keep="totals"){
   vec = !is.matrix(N)
   if(vec) N = matrix(N,1)
   if(!is.numeric(years) || length(years)!=1 || years<1 || years!=floor(years)) stop("'years' must be a whole number of at least 1")
@@ -413,7 +415,7 @@ project_rates <- function(N,rates,years,index=NULL,cap=NULL,after=NULL,keep="tot
       if(!is.null(r$cap)) cp = r$cap
       r = r$rates
     }
-    y = project_year(N,r,ix,cp)
+    y = project_step(N,r,ix,cp)
     N = y$N
     if(t==1 && is.null(colnames(totals))) colnames(totals) = colnames(N)
     if(t==1 && !is.null(y$steps)){
@@ -447,7 +449,7 @@ print.mpm_projection <- function(x,...){
 
 #' Extinction risk and population size from a projection
 #'
-#' Summarises the runs of [project_rates()]: for every year, the share of
+#' Summarises the runs of [project_from_rates()]: for every year, the share of
 #' runs at or below a threshold, the share that have been there at any time
 #' so far, and the mean and spread of population size; and for every run,
 #' the year it first reached the threshold.
@@ -470,7 +472,7 @@ print.mpm_projection <- function(x,...){
 #' such as the column `set` from [draw_effects()], and gives one summary
 #' per label: the table a sensitivity analysis starts from.
 #'
-#' @param object A projection from [project_rates()].
+#' @param object A projection from [project_from_rates()].
 #' @param threshold Size at or below which a run counts; 0 for extinction.
 #' @param by Optional labels, one per row of the projection (or one per
 #'   run), for a separate summary of each.
@@ -487,14 +489,14 @@ print.mpm_projection <- function(x,...){
 #'   `final`, its rows for the last year; `time`, for each run the first
 #'   year at or below the threshold (`NA` if never); and `threshold`.
 #'
-#' @seealso [project_rates()], [draw_effects()]
+#' @seealso [project_from_rates()], [draw_effects()]
 #'
 #' @examples
 #' rt <- rates_aas(data.frame(fys = 0.45, js1 = 0.75, as = 0.96, f = 1.5,
 #'                            dur1 = 9))
 #' N0 <- cbind(juv1 = rep(8, 500), adult = rep(4, 500))
 #' set.seed(1)
-#' out <- project_rates(N0, rt, years = 50, keep = "sizes")
+#' out <- project_from_rates(N0, rt, years = 50, keep = "sizes")
 #' s <- summary(out)
 #' s
 #' tail(s$by_year, 3)
@@ -514,7 +516,7 @@ summary.mpm_projection <- function(object,threshold=0,by=NULL,groups=NULL,classe
     cl = if(is.null(classes)) seq_len(dim(k)[2]) else if(is.character(classes)) match(classes,dimnames(k)[[2]]) else classes
     if(!length(cl) || anyNA(cl) || any(cl<1 | cl>dim(k)[2])) stop("'classes' must name classes of the projection")
     S = apply(k[,cl,,drop=FALSE],c(1,3),sum)
-  } else stop("the projection did not keep the size of every population: run project_rates() with keep = \"sizes\" or \"all\"")
+  } else stop("the projection did not keep the size of every population: run project_from_rates() with keep = \"sizes\" or \"all\"")
   if(!is.numeric(threshold) || length(threshold)!=1 || is.na(threshold) || threshold<0) stop("'threshold' must be one number, 0 or more")
   if(!is.numeric(probs) || length(probs)!=2 || anyNA(probs) || any(probs<0 | probs>1) || probs[1]>probs[2]) stop("'probs' must be two probabilities, the lower first")
   P = nrow(S); g = NULL

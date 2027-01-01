@@ -51,7 +51,7 @@
 #' matrix, the growth rate and lifetime replacement are the same either way.
 #'
 #' The choice matters when a ceiling limits the number of breeders (see
-#' [project_year()]). By default an animal that is held back survives at the
+#' [project_step()]). By default an animal that is held back survives at the
 #' rate of its age class, like every other animal of that age. With
 #' `by_breeding = TRUE` it survives as a juvenile: at the juvenile rate of
 #' its age, or, past the last juvenile age, at the survival of the last

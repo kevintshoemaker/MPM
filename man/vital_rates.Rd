@@ -78,7 +78,7 @@ model <- vital_rates(fys = 0.45, js = 0.75, as = 0.96,
 sites <- data.frame(temp = c(18, 21, 24))
 x <- model(sites)
 x
-lambda_rates(rates_unroll(x))
+lambda_from_rates(rates_unroll(x))
 
 }
 \seealso{

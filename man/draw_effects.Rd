@@ -69,7 +69,7 @@ model <- vital_rates(fys = 0.45,
   as = ~ vary_beta(year, vary_unif(u_as, 0.93, 0.98), 0.01),
   f = ~ vary_unif(u_f, 1, 2), dur = 9)
 N0 <- cbind(juv1 = rep(8, nrow(u)), adult = rep(4, nrow(u)))
-out <- project_rates(N0, function(year, N) rates_aas(model(z[[year]])),
+out <- project_from_rates(N0, function(year, N) rates_aas(model(z[[year]])),
                      years = 30)
 gone <- tapply(rowSums(out$N) == 0, u$set, mean)   # by parameter set
 summary(gone)

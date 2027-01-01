@@ -65,7 +65,7 @@ the rest at the juvenile rate of their age (\code{surv}). The projection
 matrix, the growth rate and lifetime replacement are the same either way.
 
 The choice matters when a ceiling limits the number of breeders (see
-\code{\link[=project_year]{project_year()}}). By default an animal that is held back survives at the
+\code{\link[=project_step]{project_step()}}). By default an animal that is held back survives at the
 rate of its age class, like every other animal of that age. With
 \code{by_breeding = TRUE} it survives as a juvenile: at the juvenile rate of
 its age, or, past the last juvenile age, at the survival of the last

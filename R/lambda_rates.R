@@ -137,20 +137,20 @@ r0_chain <- function(ch){
 #'
 #' @return Numeric vector with one growth rate per rate set.
 #'
-#' @seealso [r0_rates()], [lambda_mpm()], [rate_table()]
+#' @seealso [r0_from_rates()], [lambda_mpm()], [rate_table()]
 #'
 #' @examples
 #' # Three populations that differ in juvenile survival and age at maturity
 #' x <- data.frame(fys = 0.45, js1 = c(0.70, 0.75, 0.80), as = 0.96, f = 1.5,
 #'                 dur1 = c(10, 9, 8))
-#' lambda_rates(rates_unroll(x))
-#' lambda_rates(rates_aas(x))
+#' lambda_from_rates(rates_unroll(x))
+#' lambda_from_rates(rates_aas(x))
 #'
 #' # the second population, one matrix at a time
 #' lambda_mpm(mpm(0.45, 0.75, 0.96, 1.5, dur = 9))
 #'
 #' @export
-lambda_rates <- function(x,tol=1e-13,maxit=100){
+lambda_from_rates <- function(x,tol=1e-13,maxit=100){
   if(!inherits(x,"mpm_rates")) stop("'x' must be a rate table")
   ch = rate_chain(x)
   if(!is.null(ch)) return(lambda_chain(ch,tol,maxit))
@@ -181,16 +181,16 @@ lambda_rates <- function(x,tol=1e-13,maxit=100){
 #'   never die; `NA`, with a warning, where it cannot be computed because a
 #'   class is never left.
 #'
-#' @seealso [lambda_rates()], [r0_mpm()], [rate_table()]
+#' @seealso [lambda_from_rates()], [r0_mpm()], [rate_table()]
 #'
 #' @examples
 #' x <- data.frame(fys = 0.45, js1 = c(0.70, 0.75, 0.80), as = 0.96, f = 1.5,
 #'                 dur1 = c(10, 9, 8))
-#' r0_rates(rates_unroll(x))
+#' r0_from_rates(rates_unroll(x))
 #' r0_mpm(mpm(0.45, 0.75, 0.96, 1.5, dur = 9))
 #'
 #' @export
-r0_rates <- function(x){
+r0_from_rates <- function(x){
   if(!inherits(x,"mpm_rates")) stop("'x' must be a rate table")
   ch = rate_chain(x)
   if(!is.null(ch)) return(r0_chain(ch))

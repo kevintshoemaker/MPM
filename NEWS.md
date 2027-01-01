@@ -4,10 +4,10 @@
   or below a threshold, by year (in the year and at any time so far), the
   mean and spread of population size, and each run's time to the threshold;
   by parameter set with `by`, and for runs of several populations with
-  `groups`. It needs the new `keep = "sizes"` of `project_rates()`, which
+  `groups`. It needs the new `keep = "sizes"` of `project_from_rates()`, which
   stores the size of every population in every year.
 
-* `project_year()` and `project_rates()` take a ceiling on the size of a
+* `project_step()` and `project_from_rates()` take a ceiling on the size of a
   population, `cap = list(total = TRUE, n = )`, for any model. Animals over
   the ceiling at the end of the year are removed at random, every animal
   equally likely, and returned as `removed`. `classes` in the list counts
@@ -34,7 +34,7 @@
   from a set of values such as yearly estimates. They are used in the
   formulas of a `vital_rates()` model.
 
-* `project_year()` also returns `survivors`: the survivors of each class by
+* `project_step()` also returns `survivors`: the survivors of each class by
   the destination drawn for them, for rules that act on animals entering a
   class in the year.
 
@@ -67,7 +67,7 @@
   sets share one set of age classes, and fecundity by age is given as one 
   shape that each row's fecundity multiplies.
 
-* New `lambda_rates()` and `r0_rates()` give the growth rate and lifetime 
+* New `lambda_from_rates()` and `r0_from_rates()` give the growth rate and lifetime 
   replacement of every rate set in a rate table. Tables from `rates_unroll()` 
   and `rates_aas()` are solved all at once without an eigen-decomposition; 
   for `rates_unroll()` the results equal `lambda_mpm()` and `r0_mpm()`. Other 
@@ -84,16 +84,16 @@
 * New `prob_from_logits()` turns logits into the probabilities of moving to 
   each destination class, with one destination named as the reference.
 
-* New `project_year()` projects many populations one year from a rate 
+* New `project_step()` projects many populations one year from a rate 
   table, with whole animals: each animal has one fate, breeders, births and 
   first-year survivors are drawn in turn, and the events of the year are 
   returned with the new numbers. An optional ceiling on a class holds 
-  arrivals back in the class they came from. `project_rates()` repeats it 
+  arrivals back in the class they came from. `project_from_rates()` repeats it 
   over many years, with rates that are fixed, listed by year, or rebuilt 
   each year by a function of the year and the current numbers, which is how 
   climate and density enter.
 
-* `project_year()` and `project_rates()` also take a ceiling on the number 
+* `project_step()` and `project_from_rates()` also take a ceiling on the number 
   of breeders, `cap = list(breeders = TRUE, n = )`, which works for any 
   model, including those with one class per year of age. Animals held back 
   survive like others of their class, or, with the new 
@@ -104,19 +104,19 @@
 * New `move_year()` moves whole animals among a few named populations: 
   each animal stays, moves to one other population or leaves. The 
   probabilities are given by route and class, as a data frame or an array. 
-  Use it in the `after` step of `project_rates()`, which now also passes 
+  Use it in the `after` step of `project_from_rates()`, which now also passes 
   the year's events to a function with a third argument, so recruits can be 
   moved apart from older animals.
 
 * `rate_table()` gains `fys_steps`: first-year survival as named steps (for 
-  example egg to hatching, hatching to age 1). `project_year()` draws the 
-  steps in turn and returns the young alive after each; `project_rates()` 
+  example egg to hatching, hatching to age 1). `project_step()` draws the 
+  steps in turn and returns the young alive after each; `project_from_rates()` 
   adds them to its yearly events. Matrices and growth rates use the product 
   and do not change.
 
 * `rate_table()` gains `surv_repro`, the survival of animals that breed in 
   the year, for models in which survival depends on breeding. 
-  `rate_matrix()`, `lambda_rates()` and `r0_rates()` use the average of the 
+  `rate_matrix()`, `lambda_from_rates()` and `r0_from_rates()` use the average of the 
   two survival rates.
   In the projection this applies to every class with a breeding share, 
   including classes that leave no young of their own (males in a model of 

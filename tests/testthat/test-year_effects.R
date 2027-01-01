@@ -112,13 +112,13 @@ test_that("year effects drive a vital-rates model and a projection", {
   base = data.frame(fys=0.45,js1=0.75,as=0.96,f=1.5,dur1=9)
   N0 = cbind(juv1=rep(8,400),adult=rep(4,400))
   gone = function(year,N) mean(rowSums(N)==0)
-  vary = project_rates(N0,function(year,N) rates_aas(model(z[[year]]),ref=base),years=30,keep=gone)
-  const = project_rates(N0,rates_aas(base),years=30,keep=gone)
+  vary = project_from_rates(N0,function(year,N) rates_aas(model(z[[year]]),ref=base),years=30,keep=gone)
+  const = project_from_rates(N0,rates_aas(base),years=30,keep=gone)
   expect_equal(dim(vary$totals),c(31L,2L))
   expect_gte(vary$kept[[31]],const$kept[[31]])               # variation does not lower the risk
   # the same years in every scenario
-  set.seed(7); a = project_rates(N0,function(year,N) rates_aas(model(z[[year]]),ref=base),years=5)
-  set.seed(7); b = project_rates(N0,function(year,N) rates_aas(model(z[[year]]),ref=base),years=5)
+  set.seed(7); a = project_from_rates(N0,function(year,N) rates_aas(model(z[[year]]),ref=base),years=5)
+  set.seed(7); b = project_from_rates(N0,function(year,N) rates_aas(model(z[[year]]),ref=base),years=5)
   expect_identical(a$N,b$N)
 })
 
@@ -240,7 +240,7 @@ test_that("parameter sets and year effects drive a projection together", {
   expect_true(all(tapply(r1$f,u$set,function(x) length(unique(x)))==1))
   expect_true(all(tapply(r1$as,u$set,function(x) length(unique(x)))>1))
   N0 = cbind(juv1=rep(6,1000),adult=rep(4,1000))
-  out = project_rates(N0,function(year,N) rates_aas(m(z[[year]])),years=15)
+  out = project_from_rates(N0,function(year,N) rates_aas(m(z[[year]])),years=15)
   size = tapply(rowSums(out$N),u$set,mean)
   i = seq(1,1000,25)
   a = vary_unif(u$u_as[i],0.80,0.98); f = vary_unif(u$u_f[i],0.5,2.5)

@@ -5,7 +5,7 @@
 #' Moves whole animals among a few named populations. Each animal has one
 #' outcome: it stays, it moves to one other population, or it leaves the
 #' populations altogether. Movement is a step of its own, separate from
-#' survival and reproduction ([project_year()]); the probabilities are those
+#' survival and reproduction ([project_step()]); the probabilities are those
 #' of animals alive when the step is applied.
 #'
 #' `move` can take two forms.
@@ -19,8 +19,8 @@
 #'   probability of staying on the diagonal. If the probabilities of an
 #'   origin and class sum to less than 1, the remainder is lost.
 #'
-#' A typical use is in the `after` step of [project_rates()], where the
-#' year's recruits (`recruits` in the result of [project_year()]) can be
+#' A typical use is in the `after` step of [project_from_rates()], where the
+#' year's recruits (`recruits` in the result of [project_step()]) can be
 #' moved with one set of probabilities and older animals with another.
 #'
 #' The function loops over populations and classes, so it suits tens of
@@ -36,7 +36,7 @@
 #'   the numbers by origin, destination and class (those that stayed are on
 #'   the diagonal); and `lost`, the numbers that left, by origin and class.
 #'
-#' @seealso [project_year()], [project_rates()]
+#' @seealso [project_step()], [project_from_rates()]
 #'
 #' @examples
 #' N <- rbind(lake = c(juv = 0, adult = 200), creek = c(juv = 500, adult = 40))
