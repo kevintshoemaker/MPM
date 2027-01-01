@@ -121,3 +121,130 @@ test_that("year effects drive a vital-rates model and a projection", {
   set.seed(7); b = project_rates(N0,function(year,N) rates_aas(model(z[[year]]),ref=base),years=5)
   expect_identical(a$N,b$N)
 })
+
+test_that("correlation among populations can differ by effect", {
+  set.seed(11)
+  z = year_effects(4000,pops=3,effects=c("year","fire"),pop_cor=c(0.3,1))
+  y = sapply(z,function(d) d$year); f = sapply(z,function(d) d$fire)
+  expect_equal(cor(y[1,],y[2,]),0.3,tolerance=0.1)
+  expect_equal(f[1,],f[3,])
+  expect_equal(c(sd(y),sd(f)),c(1,1),tolerance=0.03)
+  # named, in another order
+  set.seed(11)
+  z2 = year_effects(4000,pops=3,effects=c("year","fire"),pop_cor=c(fire=1,year=0.3))
+  expect_identical(unclass(z),unclass(z2))
+  # one number is the same as that number for every effect
+  set.seed(3); a = year_effects(5,pops=4,effects=c("a","b"),pop_cor=0.4)
+  set.seed(3); b = year_effects(5,pops=4,effects=c("a","b"),pop_cor=c(0.4,0.4))
+  expect_identical(unclass(a),unclass(b))
+  expect_error(year_effects(5,pops=3,effects=c("a","b"),pop_cor=c(0.1,0.2,0.3)),"one per effect")
+  expect_error(year_effects(5,pops=3,effects=c("a","b"),pop_cor=c(x=0.1,b=0.2)),"names of 'pop_cor'")
+})
+
+test_that("events happen as often as asked, in the worst years", {
+  set.seed(12)
+  z = rnorm(2e5)
+  expect_equal(mean(vary_event(z,0.05)),0.05,tolerance=0.05)
+  expect_true(max(z[vary_event(z,0.05)]) < min(z[!vary_event(z,0.05)]))
+  expect_false(any(vary_event(z,0))); expect_true(all(vary_event(z,1)))
+  expect_identical(vary_event(c(-3,3),c(0.5,0.5)),c(TRUE,FALSE))
+  expect_error(vary_event(z,1.2),"between 0 and 1")
+  expect_error(vary_event(1:3,c(0.1,0.2)),"one value")
+  # a regional event strikes every population of a group together, groups apart
+  zz = year_effects(1,pops=600,effects="fire",pop_cor=1,groups=rep(1:200,each=3))[[1]]
+  hit = matrix(vary_event(zz$fire,0.3),ncol=3,byrow=TRUE)
+  expect_true(all(rowSums(hit)%in%c(0,3)))
+  expect_equal(mean(hit[,1]),0.3,tolerance=0.3)
+  # in a model: adult survival halved in a fire year
+  m = vital_rates(fys=0.4,js=0.7,as=~0.9*ifelse(vary_event(fire,0.3),0.5,1),f=1,dur=3)
+  expect_equal(sort(unique(m(zz)$as)),c(0.45,0.9))
+})
+
+test_that("a range is covered evenly", {
+  set.seed(13)
+  v = vary_unif(rnorm(1e5),2,6)
+  expect_equal(c(mean(v),sd(v)),c(4,4/sqrt(12)),tolerance=0.01)
+  expect_true(all(v>=2 & v<=6))
+  expect_equal(vary_unif(c(0,0),c(0,10),c(1,20)),c(0.5,15))
+  expect_error(vary_unif(0,2,1),"not below")
+})
+
+test_that("fixed columns are added to every year", {
+  u = data.frame(k=c(10,20,30))
+  z = year_effects(3,pops=3,effects="year",fixed=u)
+  expect_identical(names(z[[2]]),c("year","k"))
+  expect_identical(z[[1]]$k,u$k); expect_identical(z[[3]]$k,u$k)
+  expect_error(year_effects(3,pops=2,fixed=u),"one row per population")
+  expect_error(year_effects(3,pops=3,effects="k",fixed=u),"named like an effect")
+})
+
+test_that("parameter sets: plain draws, with correlation", {
+  set.seed(14)
+  u = draw_effects(20000,c("a","b"),cor=0.5)
+  expect_identical(names(u),c("set","a","b"))
+  expect_identical(u$set,1:20000)
+  expect_equal(c(mean(u$a),sd(u$a),sd(u$b)),c(0,1,1),tolerance=0.03)
+  expect_equal(cor(u$a,u$b),0.5,tolerance=0.05)
+  # each: rows of a set share its values
+  v = draw_effects(5,c("a","b"),each=4)
+  expect_identical(v$set,rep(1:5,each=4))
+  expect_true(all(tapply(v$a,v$set,function(x) length(unique(x)))==1))
+  expect_equal(nrow(v),20)
+  expect_error(draw_effects(0),"'sets'")
+  expect_error(draw_effects(3,each=0.5),"'each'")
+  expect_error(draw_effects(3,c("a","set")),"'set'")
+  expect_error(draw_effects(3,c("a","a")),"distinct")
+})
+
+test_that("a Latin hypercube uses every slice of every effect once", {
+  set.seed(15)
+  n = 50
+  u = draw_effects(n,c("a","b","c"),lhs=TRUE)
+  for(e in c("a","b","c")) expect_identical(sort(ceiling(pnorm(u[[e]])*n)),as.numeric(1:n))
+  expect_false(identical(order(u$a),order(u$b)))
+  # the stratification survives the mapping to a parameter
+  s = vary_unif(u$a,0.9,0.98)
+  expect_identical(sort(ceiling((s-0.9)/0.08*n)),as.numeric(1:n))
+  b = vary_beta(u$b,0.8,0.05)
+  expect_identical(sort(ceiling(pbeta(b,0.8*63,0.2*63)*n)),as.numeric(1:n))
+  # effects are unrelated on average
+  r = replicate(200,{w = draw_effects(40,c("a","b"),lhs=TRUE); cor(w$a,w$b)})
+  expect_equal(mean(r),0,tolerance=0.05)
+  expect_error(draw_effects(10,c("a","b"),cor=0.3,lhs=TRUE),"not available")
+  # with runs of each set
+  w = draw_effects(10,"a",each=3,lhs=TRUE)
+  expect_identical(sort(ceiling(pnorm(w$a[seq(1,30,3)])*10)),as.numeric(1:10))
+})
+
+test_that("parameter sets taken as whole rows of draws", {
+  set.seed(16)
+  post = data.frame(js=seq(0.6,0.8,length.out=50)); post$as = post$js+0.15
+  u = draw_effects(30,draws=post,each=2)
+  expect_identical(names(u),c("set","js","as"))
+  expect_equal(u$as-u$js,rep(0.15,60))
+  expect_equal(anyDuplicated(u$js[seq(1,60,2)]),0)
+  expect_message(v <- draw_effects(120,draws=post),"more than once")
+  expect_true(all(v$js%in%post$js)); expect_equal(nrow(v),120)
+  expect_message(draw_effects(5,draws=post,lhs=TRUE),"not used")
+  expect_error(draw_effects(5,draws=data.frame(set=1:3)),"'set'")
+  expect_error(draw_effects(5,draws=1:3),"data frame")
+})
+
+test_that("parameter sets and year effects drive a projection together", {
+  set.seed(17)
+  u = draw_effects(40,c("u_as","u_f"),each=25,lhs=TRUE)
+  z = year_effects(15,pops=nrow(u),effects="year",fixed=u)
+  m = vital_rates(fys=0.45,js=0.75,as=~vary_beta(year,vary_unif(u_as,0.80,0.98),0.01),f=~vary_unif(u_f,0.5,2.5),dur=4)
+  r1 = m(z[[1]])
+  expect_equal(nrow(r1),1000)
+  expect_true(all(tapply(r1$f,u$set,function(x) length(unique(x)))==1))
+  expect_true(all(tapply(r1$as,u$set,function(x) length(unique(x)))>1))
+  N0 = cbind(juv1=rep(6,1000),adult=rep(4,1000))
+  out = project_rates(N0,function(year,N) rates_aas(m(z[[year]])),years=15)
+  size = tapply(rowSums(out$N),u$set,mean)
+  i = seq(1,1000,25)
+  a = vary_unif(u$u_as[i],0.80,0.98); f = vary_unif(u$u_f[i],0.5,2.5)
+  # both parameters show in the results by set
+  co = summary(lm(log(size+1)~a+f))$coefficients
+  expect_true(all(co[c("a","f"),"t value"]>5))
+})

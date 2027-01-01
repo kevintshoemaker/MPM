@@ -1,5 +1,23 @@
 # MPM (development version)
 
+* `project_year()` and `project_rates()` take a ceiling on the size of a
+  population, `cap = list(total = TRUE, n = )`, for any model. Animals over
+  the ceiling at the end of the year are removed at random, every animal
+  equally likely, and returned as `removed`. `classes` in the list counts
+  some classes only.
+
+* New `draw_effects()` draws parameter values that stay fixed within a run,
+  for uncertainty in the vital rates and for sensitivity analysis: plain
+  draws, a Latin hypercube (`lhs = TRUE`) or whole rows of posterior or
+  bootstrap draws (`draws`), with several runs of each parameter set
+  (`each`). The new `fixed` argument of `year_effects()` carries them into
+  every year.
+
+* Catastrophes: new `vary_event()` is `TRUE` in the worst years of an
+  effect, as often as asked, and `pop_cor` in `year_effects()` may be one
+  value per effect, so an event can be regional beside local year effects.
+  New `vary_unif()` spreads a value evenly over a range.
+
 * New `year_effects()` draws good and bad years before a projection: a
   standard normal value for every year, population and named effect, with
   correlation among effects, among populations (one number or a matrix,

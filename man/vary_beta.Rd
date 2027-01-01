@@ -5,6 +5,8 @@
 \alias{vary_lnorm}
 \alias{vary_gamma}
 \alias{vary_from}
+\alias{vary_unif}
+\alias{vary_event}
 \title{Vital rates that vary between years}
 \usage{
 vary_beta(z, mean, sd)
@@ -14,6 +16,10 @@ vary_lnorm(z, mean, sd)
 vary_gamma(z, mean, sd)
 
 vary_from(z, values, smooth = FALSE)
+
+vary_unif(z, min, max)
+
+vary_event(z, prob)
 }
 \arguments{
 \item{z}{Standard normal values: a column of a year's data frame from
@@ -27,9 +33,15 @@ vary_from(z, values, smooth = FALSE)
 \item{values}{Numeric vector of values to draw from.}
 
 \item{smooth}{Logical. If \code{TRUE}, interpolate between the sorted values.}
+
+\item{min, max}{Ends of the range: one value each, or one per value of \code{z}.}
+
+\item{prob}{Probability of the event in a year: one value, or one per
+value of \code{z}.}
 }
 \value{
-A numeric vector as long as \code{z}.
+A numeric vector as long as \code{z}; for \code{vary_event()} a logical
+vector.
 }
 \description{
 Turn the standard normal values from \code{\link[=year_effects]{year_effects()}} into vital rates
@@ -58,6 +70,16 @@ Each year takes one of the values, all equally often on average, and
 rates driven by correlated effects stay correlated. With \code{smooth = TRUE}
 values between the given ones are also used.
 
+\code{vary_unif()} spreads the values evenly between \code{min} and \code{max}, for a
+sensitivity analysis over a range.
+
+\code{vary_event()} is for catastrophes and other events that happen or do
+not: it is \code{TRUE} in the share \code{prob} of years, those with the lowest
+values of \code{z}. Because the event is an effect, it can be made more likely
+in poor years (\code{cor} in \code{\link[=year_effects]{year_effects()}}) and local or regional
+(\code{pop_cor}). What the event does is written in the formula, such as
+\code{~ 0.96 * ifelse(vary_event(fire, 0.05), 0.5, 1)}.
+
 Rates that follow the same effect move together exactly. For rates that
 only tend to move together, give them different effects and a
 correlation in \code{\link[=year_effects]{year_effects()}}.
@@ -68,6 +90,8 @@ vary_beta(z, mean = 0.75, sd = 0.08)
 vary_lnorm(z, mean = 1.5, sd = 0.5)
 vary_gamma(z, mean = 1.5, sd = 0.5)
 vary_from(z, values = c(0.61, 0.70, 0.74, 0.79, 0.83))
+vary_unif(z, min = 0.90, max = 0.98)
+vary_event(z, prob = 0.05)
 
 # the mean and spread are those asked for
 set.seed(1)
@@ -76,5 +100,5 @@ c(mean(s), sd(s))
 
 }
 \seealso{
-\code{\link[=year_effects]{year_effects()}}, \code{\link[=vital_rates]{vital_rates()}}
+\code{\link[=year_effects]{year_effects()}}, \code{\link[=draw_effects]{draw_effects()}}, \code{\link[=vital_rates]{vital_rates()}}
 }

@@ -261,6 +261,83 @@ that mature each year depends on the age mix within the stage, which
 year lowers survival and fecundity and leaves that age mix alone. With an
 age-based model from `rates_unroll()` the question does not arise.
 
+### Catastrophes
+
+A catastrophe is an effect of its own. `vary_event()` is true in the worst
+years of the effect, as often as asked: here a fire in one year in twenty,
+which halves adult survival and leaves no young. The fire effect is
+unrelated to the other two, so fires fall in good and bad years alike; a
+correlation in `year_effects()` would make them more likely in poor years.
+
+```{r}
+set.seed(6)
+zf <- year_effects(50, pops = 500, effects = c("surv", "repro", "fire"),
+                   cor = rbind(c(1, 0.6, 0), c(0.6, 1, 0), c(0, 0, 1)))
+fire_model <- vital_rates(
+  fys = 0.45, js = ~ vary_beta(surv, 0.75, 0.10),
+  as = ~ vary_beta(surv, 0.96, 0.03) * ifelse(vary_event(fire, 0.05), 0.5, 1),
+  f = ~ vary_lnorm(repro, 1.5, 0.75) * !vary_event(fire, 0.05), dur = 9)
+burn <- project_rates(N0, function(year, N)
+  rates_aas(fire_model(zf[[year]]), ref = base), years = 50, keep = gone)
+c(fires = unlist(burn$kept)[51], no_fires = unlist(vary$kept)[51])
+```
+
+With several populations in a replicate, `pop_cor` takes one value per
+effect, so a fire can strike a whole region at once (1) while the years are
+otherwise local (0).
+
+### Uncertain rates and sensitivity analysis
+
+The rates themselves are rarely known exactly. `draw_effects()` draws
+parameter values that stay fixed for the whole of a run: many parameter
+sets, with several runs of each. With `lhs = TRUE` the sets form a Latin
+hypercube, which spreads them evenly over every parameter. The `fixed`
+argument of `year_effects()` carries the values into every year.
+
+```{r}
+set.seed(7)
+u <- draw_effects(100, c("u_js", "u_as", "u_f"), each = 20, lhs = TRUE)
+zu <- year_effects(50, pops = nrow(u), effects = "surv", fixed = u)
+head(zu[[1]], 3)
+```
+
+The same functions turn the values into parameters: `vary_unif()` for a
+range, or `vary_beta()` and its relatives for an estimate and its standard
+error. Here each parameter set has its own mean rates, and survival still
+varies from year to year around them.
+
+```{r}
+u_model <- vital_rates(
+  fys = 0.45,
+  js = ~ vary_beta(surv, vary_unif(u_js, 0.65, 0.85), 0.10),
+  as = ~ vary_beta(surv, vary_unif(u_as, 0.93, 0.98), 0.02),
+  f = ~ vary_unif(u_f, 1, 2), dur = 9)
+Nu <- cbind(juv1 = rep(8, nrow(u)), adult = rep(4, nrow(u)))
+out_u <- project_rates(Nu, function(year, N) rates_aas(u_model(zu[[year]])),
+                       years = 50)
+```
+
+The column `set` groups the runs, so the share of runs that die out is
+found for each parameter set and can be set against the parameters.
+
+```{r, fig.height = 3.2}
+first <- !duplicated(u$set)
+risk <- tapply(rowSums(out_u$N) == 0, u$set, mean)
+op <- par(mfrow = c(1, 3), mar = c(4, 4, 1, 1))
+plot(vary_unif(u$u_js[first], 0.65, 0.85), risk, xlab = "Juvenile survival",
+     ylab = "Share of runs extinct")
+plot(vary_unif(u$u_as[first], 0.93, 0.98), risk, xlab = "Adult survival",
+     ylab = "")
+plot(vary_unif(u$u_f[first], 1, 2), risk, xlab = "Fecundity", ylab = "")
+par(op)
+```
+
+When the parameters come from a fitted model, `draws` takes a data frame of
+posterior or bootstrap draws and each parameter set is one whole row of it,
+which keeps the relations among the parameters. The spread between years
+given to the model should then be variation among years only, with
+sampling error taken out, or that error is counted twice.
+
 ### Density dependence
 
 The same function receives the current numbers, so rates can depend on
@@ -280,7 +357,7 @@ plot(0:80, out_dd$totals[, "adult"] / 500, type = "l", xlab = "Year",
 ## Ceilings
 
 A ceiling limits numbers directly, for example where breeding sites or
-territories are limited. There are two kinds.
+territories are limited. There are three kinds.
 
 **A ceiling on a class**, for stage models. Animals that would enter the
 class when it is full stay in the class they came from, and may enter in a
@@ -321,6 +398,19 @@ all.equal(lambda_rates(rt_b), lambda_rates(rt[2]))
 The matrix and the growth rate are the same either way. The difference shows
 only when a ceiling holds animals back, and which answer is right depends on
 the species.
+
+**A ceiling on the total**, for any model. Animals over the ceiling at the
+end of the year are removed, chosen at random with every animal equally
+likely. This is the usual safeguard where nothing else in the model limits
+growth. `classes` in the list counts some classes only.
+
+```{r}
+set.seed(8)
+full <- project_rates(N2, rt1, years = 30, cap = list(total = TRUE, n = 40),
+                      keep = function(year, N) max(rowSums(N)))
+max(unlist(full$kept))
+tail(full$events[, c("deaths", "removed")], 3)
+```
 
 More generally, a rate table may give a separate survival for the animals of
 a class that breed in the year (`surv_repro` in `rate_table()`), for a cost
@@ -401,8 +491,8 @@ of thousands of cells.
 
 ## What is not here yet
 
-- Sudden bad events (catastrophes), uncertainty in the rates themselves,
-  and year effects that vary smoothly over a large grid of cells.
+- Year effects that vary smoothly over a large grid of cells, and effects
+  of a catastrophe that last into later years.
 - Generation time, stable structure and similar results are available for
   matrices from `do_unroll()` (see the first vignette) and not yet for rate
   tables directly; use `rate_matrix()` to get the matrix.

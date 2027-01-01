@@ -11,7 +11,8 @@ year_effects(
   cor = 0,
   pop_cor = 0,
   ar = 0,
-  groups = NULL
+  groups = NULL,
+  fixed = NULL
 )
 }
 \arguments{
@@ -24,17 +25,22 @@ names.}
 
 \item{cor}{Correlation among effects: one number or a matrix.}
 
-\item{pop_cor}{Correlation among populations: one number or a matrix.}
+\item{pop_cor}{Correlation among populations: one number, one per effect,
+or a matrix.}
 
 \item{ar}{Correlation between successive years: one number, or one per
 effect.}
 
 \item{groups}{Optional vector with one value per population.}
+
+\item{fixed}{Optional data frame with one row per population, added
+unchanged to every year.}
 }
 \value{
 A list of class \code{"mpm_year_effects"} with one data frame per
-year: one row per population and one column per effect. \code{z[[year]]} is
-the \code{data} for a \code{\link[=vital_rates]{vital_rates()}} model.
+year: one row per population and one column per effect, followed by the
+columns of \code{fixed}. \code{z[[year]]} is the \code{data} for a \code{\link[=vital_rates]{vital_rates()}}
+model.
 }
 \description{
 Draws the random part of year-to-year variation before a projection: one
@@ -59,7 +65,9 @@ with one row per effect.
 \item \code{pop_cor} is one number, the correlation between any two populations of
 a group: 0 for populations with unrelated years, 1 for populations that
 share the same years, in between for a regional part and a local part.
-It may instead be a correlation matrix with one row per population.
+One number per effect gives each effect its own, such as a regional
+catastrophe beside partly local years. It may instead be a correlation
+matrix with one row per population, used for every effect.
 \item \code{groups} says which rows belong together when the rows of a projection
 are replicates, or several populations in each of several replicates.
 Rows of different groups are independent. Without it all rows are one
@@ -69,6 +77,13 @@ autoregression), one number or one per effect. With different values
 for two effects, \code{cor} is the correlation of each year's new part, and
 the effects themselves are a little less correlated.
 }
+
+\strong{Catastrophes} are effects too: \code{\link[=vary_event]{vary_event()}} is \code{TRUE} in the worst
+years of an effect, as often as asked.
+
+\code{fixed} holds values that do not change between years, such as the
+parameter values of each replicate from \code{\link[=draw_effects]{draw_effects()}}. Its columns are
+added to every year's data frame.
 
 Draws use R's random number generator; call \code{set.seed()} first for a
 repeatable result. Drawing the years once and reusing them gives every
@@ -95,7 +110,15 @@ out
 z3 <- year_effects(20, pops = 300, effects = "year", pop_cor = 0.5,
                    groups = rep(1:100, each = 3))
 
+# a fire in 1 year in 20 that strikes all three populations at once, with
+# otherwise unrelated years
+zf <- year_effects(20, pops = 300, effects = c("year", "fire"),
+                   pop_cor = c(0, 1), groups = rep(1:100, each = 3))
+burnt <- vary_event(zf[[1]]$fire, 0.05)
+table(rowSums(matrix(burnt, ncol = 3, byrow = TRUE)))   # none or all three
+
 }
 \seealso{
-\code{\link[=vary_beta]{vary_beta()}}, \code{\link[=vital_rates]{vital_rates()}}, \code{\link[=project_rates]{project_rates()}}
+\code{\link[=vary_beta]{vary_beta()}}, \code{\link[=draw_effects]{draw_effects()}}, \code{\link[=vital_rates]{vital_rates()}},
+\code{\link[=project_rates]{project_rates()}}
 }

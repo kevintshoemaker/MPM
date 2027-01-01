@@ -1352,3 +1352,35 @@ and an uncertain parameter is a value drawn once and kept for every year.
 - Left out: effects of a catastrophe that last into later years; removal of
   animals by an event (the `after` step can read `z[[year]]`); estimating
   the frequency or severity from data.
+
+### Catastrophes, parameter sets and a ceiling on the total: built (2027-01-01)
+
+Kevin approved the proposal above and the names `vary_event()` and
+`draw_effects()` on 2026-12-31, with these additions: several runs of each
+parameter set, a Latin hypercube for global sensitivity analysis, no
+correlated hypercube for now, and a ceiling on the total population size
+with removal at random.
+
+- `vary_event(z, prob)` and `vary_unif(z, min, max)` in
+  `R/year_effects.R`; `pop_cor` in `year_effects()` may be one value per
+  effect (same random numbers as before for one value); `fixed` is its last
+  argument.
+- `draw_effects(sets, effects, cor, each, draws, lhs)`: one row per row of
+  the projection, column `set` first. Plain draws with `cor`; with
+  `lhs = TRUE` one value in each of `sets` slices of equal probability per
+  effect, paired at random, and `cor` other than 0 is an error; with
+  `draws` whole rows, without repeats while there are enough rows. `each`
+  is a count of rows per set (runs, populations or both) and `set` is the
+  label. The first argument is `sets`, not `reps` as first proposed.
+- `cap = list(total = TRUE, n = , classes = )` in `project_year()`: applied
+  last, after first-year survivors are added; animals over the ceiling are
+  removed by multivariate hypergeometric draws, every animal equally
+  likely; returned as `removed` (population by class), and as a `removed`
+  column of `events` in `project_rates()`. It runs before the `after` step,
+  so movement can take a population above its ceiling until the next year.
+- Kevin, 2027-01-01: a vector of weights by class for removal over the
+  ceiling (stage-specific mortality) may be wanted later. Not built.
+- Fixed in passing: `cap$class` partially matched `classes`; the code now
+  uses `cap[["class"]]`.
+- Not built: correlated Latin hypercube (Iman and Conover), lasting effects
+  of a catastrophe, the lattice field, analysis of sensitivity results.
