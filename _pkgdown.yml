@@ -46,6 +46,13 @@ reference:
   - project_year
   - project_rates
   - move_year
+- title: Good and bad years
+  desc: >
+    Variation between years, drawn before a projection and turned into
+    vital rates.
+  contents:
+  - year_effects
+  - vary_beta
 - title: Building blocks
   contents:
   - vari_dur

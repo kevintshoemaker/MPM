@@ -205,22 +205,37 @@ plot(0:50, const, type = "l", xlab = "Year",
 
 ### Good and bad years
 
-Variation between years acts on the vital rates. Give `rates` as a function
-of the year and the current numbers, and build that year's rate table inside
-it. Here survival and fecundity rise and fall together, and each row has
-its own sequence of years, so the rows are replicates. The sizes of the
-effects are invented.
+Variation between years acts on the vital rates. It takes three pieces.
+
+`year_effects()` draws the good and bad years before the projection: a
+standard normal value for every year, row and named effect. Here survival
+and breeding each have an effect, and they tend to be good in the same
+years. Each row has its own years, so the rows are replicates.
+
+```{r}
+set.seed(2)
+z <- year_effects(50, pops = 500, effects = c("surv", "repro"), cor = 0.6)
+z
+```
+
+`vary_beta()` and `vary_lnorm()` turn those values into rates with a chosen
+mean and standard deviation between years. Juvenile and adult survival
+follow the same effect, so they rise and fall together. The sizes of the
+spreads here are invented.
+
+```{r}
+model <- vital_rates(fys = 0.45, js = ~ vary_beta(surv, 0.75, 0.10),
+                     as = ~ vary_beta(surv, 0.96, 0.03),
+                     f = ~ vary_lnorm(repro, 1.5, 0.75), dur = 9)
+head(model(z[[1]]), 3)
+```
+
+The projection takes `rates` as a function of the year and the current
+numbers, which builds that year's rate table.
 
 ```{r}
 base <- data.frame(fys = 0.45, js1 = 0.75, as = 0.96, f = 1.5, dur1 = 9)
-yearly <- function(year, N) {
-  z <- rnorm(nrow(N))
-  x <- data.frame(fys = 0.45, js1 = plogis(qlogis(0.75) + 0.8 * z),
-                  as = plogis(qlogis(0.96) + 0.8 * z), f = 1.5 * exp(0.4 * z),
-                  dur1 = 9)
-  rates_aas(x, ref = base)
-}
-set.seed(2)
+yearly <- function(year, N) rates_aas(model(z[[year]]), ref = base)
 vary <- project_rates(N0, yearly, years = 50, keep = gone)
 plot(0:50, unlist(vary$kept), type = "l", xlab = "Year",
      ylab = "Share of populations extinct")
@@ -229,11 +244,16 @@ legend("topleft", c("good and bad years", "constant rates"), lty = 1:2,
        bty = "n")
 ```
 
-More populations die out when years vary. Part of the difference here is
-that variation on the logit scale lowers average adult survival a little.
+Somewhat more populations die out when years vary, although the average
+rates are the same. In populations this small most of the risk comes from
+chance among individual animals; good and bad years matter more as
+populations get larger.
 
-For populations that share the same years, draw one value of `z` and return
-a single rate set, which every row then uses.
+`year_effects()` also handles populations that share their years in whole
+or in part (`pop_cor`), several populations in each replicate (`groups`)
+and runs of good or bad years (`ar`). A rate can also follow a covariate
+and a year effect together, for example
+`~ plogis(b0 + b1 * temp + 0.5 * surv)`.
 
 `ref = base` matters for the stage-structured model. The share of juveniles
 that mature each year depends on the age mix within the stage, which
@@ -381,8 +401,8 @@ of thousands of cells.
 
 ## What is not here yet
 
-- Variation between years is supplied by the user, as in the example above.
-  Tools that generate it are planned.
+- Sudden bad events (catastrophes), uncertainty in the rates themselves,
+  and year effects that vary smoothly over a large grid of cells.
 - Generation time, stable structure and similar results are available for
   matrices from `do_unroll()` (see the first vignette) and not yet for rate
   tables directly; use `rate_matrix()` to get the matrix.

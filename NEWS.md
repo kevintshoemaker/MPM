@@ -1,5 +1,14 @@
 # MPM (development version)
 
+* New `year_effects()` draws good and bad years before a projection: a
+  standard normal value for every year, population and named effect, with
+  correlation among effects, among populations (one number or a matrix,
+  within groups of rows) and between successive years. `vary_beta()`,
+  `vary_lnorm()` and `vary_gamma()` turn the values into vital rates with a
+  chosen mean and standard deviation between years, and `vary_from()` draws
+  from a set of values such as yearly estimates. They are used in the
+  formulas of a `vital_rates()` model.
+
 * `project_year()` also returns `survivors`: the survivors of each class by
   the destination drawn for them, for rules that act on animals entering a
   class in the year.

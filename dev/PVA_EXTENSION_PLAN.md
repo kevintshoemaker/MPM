@@ -1293,3 +1293,30 @@ Decided by Kevin, 2026-12-31:
 - Not answered yet: whether there is a basis for the correlation range and
   the size of year effects on the lattice, or whether they are scenario
   inputs.
+
+### Year effects built (2026-12-31)
+
+Kevin approved the names `year_effects()`, `vary_beta()`, `vary_lnorm()`,
+`vary_gamma()` and `vary_from()` and the first build on 2026-12-31.
+
+- `year_effects(years, pops, effects, cor, pop_cor, ar, groups)` in
+  `R/year_effects.R` returns a list with one data frame per year
+  (populations by effects), class `mpm_year_effects`; `z[[year]]` is the
+  `data` of a `vital_rates()` model. Each year's new part is correlated
+  among effects (`cor`) and among populations (`pop_cor`: one number within
+  `groups`, or a matrix), then an AR(1) step per effect, stationary from
+  year 1. With different `ar` for two effects, `cor` is the correlation of
+  the new parts and the effects are slightly less correlated (documented).
+- `vary_beta(z, mean, sd)`, `vary_lnorm()`, `vary_gamma()`: quantile
+  mapping to a rate with that mean and standard deviation; an unattainable
+  spread for a probability is an error. `vary_from(z, values, smooth)`
+  takes one of the given values (or interpolates).
+- Defaults chosen without asking: `pop_cor = 0` (rows independent) and all
+  rows in one group.
+- Checks: means, standard deviations and all three correlations recovered;
+  mapped rates have the mean and spread asked for; used in a
+  `vital_rates()` model and a projection. The vignette's hand-written year
+  effects were replaced; its example now keeps the mean rates, and
+  extinction over 50 years is about 12% against 8 to 10% at constant rates
+  (populations of 12, where chance among individuals dominates).
+- Not built: the lattice field, catastrophes, parameter uncertainty.
