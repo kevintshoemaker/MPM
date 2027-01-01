@@ -1240,3 +1240,45 @@ What the test showed about fitting the two together:
   varies between years. B covers dry reaches. Survival by breeding status
   (`surv_repro`) was not used, to keep the same distribution as the
   simulator, which averages the two.
+
+## Environmental variation: shape agreed (2026-12-31)
+
+Kevin, 2026-12-31: no further work on the trout simulator for now; start on
+environmental variation. He agreed to the following (tentative, like the
+rest; names not yet approved, nothing built).
+
+- Two tools and no new projection function: a generator of standard normal
+  deviates by year, population and named effect, drawn before the
+  projection (working name `year_effects()`), and mapping functions used in
+  `vital_rates()` formulas (working names `vary_beta()`, `vary_lnorm()`,
+  `vary_gamma()`, `vary_from()` for a set of estimated values).
+- Rates are tied together through named effects that several rates may
+  share, with a correlation among effects.
+- Among populations: one number (the regional share) or a matrix.
+- A `groups` argument: rows in a group are correlated, groups are
+  independent (rows as replicates).
+- In time: one AR(1) coefficient per effect.
+- A spread that cannot be attained with the mean is an error.
+- Catastrophes (a yes-or-no event with its own probability, local or
+  regional) and parameter uncertainty (one draw per replicate) use the same
+  mechanism; first version or later not settled.
+- Left out for now: estimating means, spreads and correlations from data.
+
+Kevin added that the tortoise model needs two things first listed as left
+out: **age at maturity that varies between years**, and possibly **spatial
+noise on a lattice**. Under discussion:
+
+- Age at maturity by year. A stage model has no ages within the juvenile
+  stage, so a year's duration applies to every juvenile that year
+  (`rates_aas()` with a `dur1` that changes by year already does this, and
+  is what the tortoise model does with `t = thisMA`). An age model under
+  pooled maturity likewise takes the year's share mature at each age; it
+  needs a fixed number of age classes across years, which `rates_unroll()`
+  does not yet offer without a maximum age. Neither remembers that a cohort
+  matured early; that needs tracked maturity with a yearly chance of
+  maturing.
+- Lattice noise. A correlation matrix is impossible for 327,000 cells.
+  Proposed: deviates drawn exactly at a coarse grid of knots and
+  interpolated to the cells from their coordinates, rescaled to unit
+  variance, plus an optional regional share and a local share. Stored at
+  the knots (small) and interpolated for the year asked for.
