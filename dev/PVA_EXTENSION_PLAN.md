@@ -1320,3 +1320,35 @@ Kevin approved the names `year_effects()`, `vary_beta()`, `vary_lnorm()`,
   extinction over 50 years is about 12% against 8 to 10% at constant rates
   (populations of 12, where chance among individuals dominates).
 - Not built: the lattice field, catastrophes, parameter uncertainty.
+
+### Catastrophes and parameter uncertainty: proposal (2026-12-31)
+
+Kevin chose these as the next build on 2026-12-31. Proposed, not yet
+approved; names are for Kevin to approve.
+
+Both reuse `year_effects()`: a catastrophe is an effect below a threshold,
+and an uncertain parameter is a value drawn once and kept for every year.
+
+- **Catastrophes.** `vary_event(z, prob)` is `TRUE` in the share `prob` of
+  years (the lowest values of `z`), for use in a formula:
+  `as = ~ vary_beta(surv, 0.96, 0.03) * ifelse(vary_event(fire, 0.05), 0.5, 1)`.
+  The event is an effect like any other, so `cor` makes it more likely in
+  poor years and `pop_cor` makes it local (0), regional (1) or in between.
+  Severity is written in the formula and may follow another effect.
+- **`pop_cor` one per effect.** Needed so that a regional catastrophe can
+  sit beside partly local years. The matrix form stays shared by all
+  effects.
+- **Parameter uncertainty.** `draw_effects(reps, effects, cor, each,
+  draws)`: one row per row of the projection, constant within a replicate.
+  Either standard normal values per named parameter, turned into values by
+  the `vary_*()` functions with the estimate and its standard error
+  (`vary_beta(u_as, 0.96, 0.01)` as the `mean` of the yearly call), or with
+  `draws` (a data frame of posterior or bootstrap draws) one whole row per
+  replicate, which keeps the joint distribution.
+- **`fixed` in `year_effects()`.** A last argument: a data frame with one
+  row per population whose columns are added unchanged to every year, so
+  that `z[[year]]` holds the year effects, the events and the parameter
+  draws together.
+- Left out: effects of a catastrophe that last into later years; removal of
+  animals by an event (the `after` step can read `z[[year]]`); estimating
+  the frequency or severity from data.
