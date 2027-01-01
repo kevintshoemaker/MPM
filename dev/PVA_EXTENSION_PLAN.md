@@ -1282,3 +1282,14 @@ noise on a lattice**. Under discussion:
   interpolated to the cells from their coordinates, rescaled to unit
   variance, plus an optional regional share and a local share. Stored at
   the knots (small) and interpolated for the year asked for.
+
+Decided by Kevin, 2026-12-31:
+
+- For the tortoise model, age at maturity varies between years through
+  temperature alone for now; no random year effect on it.
+- The same-year rule is accepted: the year's duration applies to every
+  juvenile that year. `rates_aas()` already does this, so nothing is built
+  for it. Tracked maturity stays a separate, later builder.
+- Not answered yet: whether there is a basis for the correlation range and
+  the size of year effects on the lattice, or whether they are scenario
+  inputs.
